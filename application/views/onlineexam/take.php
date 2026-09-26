@@ -285,9 +285,15 @@ if (empty($studentSubmitted)) {
         if (req) req.call(el).catch(function() {});
     }
 
+    function logViolationToServer(type) {
+        if (!examID) return;
+        $.post(base_url + 'userrole/logViolation', { exam_id: examID, type: type, count: fsViolations });
+    }
+
     function handleFsExit() {
         if (!$('#ans_modalBox').hasClass('in')) return;
         fsViolations++;
+        logViolationToServer('fullscreen_exit');
         var msg;
         if (fsViolations >= MAX_FS_VIOLATIONS) {
             msg = 'Maximum violations reached. Your exam is being submitted.';

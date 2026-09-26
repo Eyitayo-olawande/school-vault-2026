@@ -742,8 +742,8 @@ class Onlineexam extends Admin_Controller
             $subjectName = $s['name'] ?? '';
         }
 
-        $sess = $this->db->select('session')->where('id', $exam['session_id'])->get('sessions')->row_array();
-        $sessionLabel = $sess['session'] ?? '';
+        $sess = $this->db->select('school_year')->where('id', $exam['session_id'])->get('schoolyear')->row_array();
+        $sessionLabel = $sess['school_year'] ?? '';
 
         $submitted = $this->db->select('online_exam_submitted.student_id, student.parent_id, student.first_name, student.last_name')
             ->from('online_exam_submitted')
@@ -1444,7 +1444,13 @@ class Onlineexam extends Admin_Controller
 
         $students = $this->db->select('id, first_name, last_name')->where_in('id', $studentIDs)->get('student')->result_array();
 
-        // Calculate exam end time from start + duration (HH:MM:SS)
+        // Violation counts per student
+        $violations = $this->db->select('student_id, violation_count, last_type')
+            ->where('exam_id', $examID)->where_in('student_id', $studentIDs)
+            ->get('online_exam_violations')->result_array();
+        $violationMap = [];
+        foreach ($violations as $v) { $violationMap[$v['student_id']] = $v; }
+
         $examEnd = $exam['exam_end'];
 
         $rows = [];
@@ -1457,6 +1463,8 @@ class Onlineexam extends Admin_Controller
                 'total_questions' => $totalQ,
                 'submitted'       => isset($submittedMap[$sid]),
                 'submitted_at'    => $submittedMap[$sid] ?? null,
+                'violations'      => (int)($violationMap[$sid]['violation_count'] ?? 0),
+                'last_violation'  => $violationMap[$sid]['last_type'] ?? null,
             ];
         }
         // Sort: active first, then submitted
@@ -1517,5 +1525,78 @@ class Onlineexam extends Admin_Controller
             $paragraphs[] = $text;
         }
         return $paragraphs;
+    }
+
+    // ------------------------------------------------------------------ //
+    //  Item 10 — LAN Sync: API key management
+    // ------------------------------------------------------------------ //
+    public function syncKeys()
+    {
+        if (!is_loggedin()) redirect('login');
+        $data['title']    = 'LAN Sync — API Keys';
+        $data['keys']     = $this->db->order_by('id', 'desc')->get('exam_sync_keys')->result_array();
+        $this->load->view('layout/header', $data);
+        $this->load->view('onlineexam/sync_keys', $data);
+        $this->load->view('layout/footer');
+    }
+
+    public function syncKeyAdd()
+    {
+        if (!is_loggedin()) redirect('login');
+        $label  = $this->security->xss_clean($this->input->post('label'));
+        if (!$label) { $this->session->set_flashdata('error', 'Label is required'); redirect('onlineexam/syncKeys'); return; }
+
+        $apiKey = bin2hex(random_bytes(16));
+        $secret = bin2hex(random_bytes(32));
+
+        $this->db->insert('exam_sync_keys', [
+            'label'      => $label,
+            'api_key'    => $apiKey,
+            'secret'     => $secret,
+            'is_active'  => 1,
+            'created_by' => get_loggedin_user_id(),
+            'created_at' => date('Y-m-d H:i:s'),
+        ]);
+        $this->session->set_flashdata('success', 'Key created. Copy the secret — it will not be shown again.');
+        $this->session->set_flashdata('new_key', json_encode(['api_key' => $apiKey, 'secret' => $secret]));
+        redirect('onlineexam/syncKeys');
+    }
+
+    public function syncKeyToggle($id)
+    {
+        if (!is_loggedin()) redirect('login');
+        $id  = (int)$id;
+        $row = $this->db->where('id', $id)->get('exam_sync_keys')->row_array();
+        if ($row) {
+            $this->db->where('id', $id)->update('exam_sync_keys', ['is_active' => $row['is_active'] ? 0 : 1]);
+        }
+        redirect('onlineexam/syncKeys');
+    }
+
+    public function syncKeyDelete($id)
+    {
+        if (!is_loggedin()) redirect('login');
+        $id = (int)$id;
+        $this->db->where('id', $id)->delete('exam_sync_keys');
+        $this->db->where('sync_key_id', $id)->delete('exam_sync_log');
+        redirect('onlineexam/syncKeys');
+    }
+
+    public function syncStatus()
+    {
+        if (!is_loggedin()) redirect('login');
+        $data['title'] = 'LAN Sync — Status';
+        $data['logs']  = $this->db
+            ->select('esl.*, sk.label as key_label, oe.title as exam_title, s.firstname, s.lastname')
+            ->from('exam_sync_log esl')
+            ->join('exam_sync_keys sk', 'sk.id = esl.sync_key_id', 'left')
+            ->join('online_exam oe', 'oe.id = esl.exam_id', 'left')
+            ->join('students s', 's.id = esl.student_id', 'left')
+            ->order_by('esl.synced_at', 'desc')
+            ->limit(200)
+            ->get()->result_array();
+        $this->load->view('layout/header', $data);
+        $this->load->view('onlineexam/sync_status', $data);
+        $this->load->view('layout/footer');
     }
 }

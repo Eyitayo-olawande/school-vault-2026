@@ -891,6 +891,36 @@ class Userrole extends User_Controller
         echo json_encode(['status' => 1, 'ts' => date('H:i:s')]);
     }
 
+    public function logViolation()
+    {
+        if (!is_student_loggedin()) { echo json_encode(['status' => 0]); return; }
+        $examID    = (int)$this->input->post('exam_id');
+        $type      = $this->security->xss_clean($this->input->post('type'));
+        $count     = (int)$this->input->post('count');
+        $studentID = get_loggedin_user_id();
+        if (!$examID) { echo json_encode(['status' => 0]); return; }
+
+        $existing = $this->db->where(['exam_id' => $examID, 'student_id' => $studentID])
+                             ->get('online_exam_violations')->row_array();
+        if ($existing) {
+            $this->db->where(['exam_id' => $examID, 'student_id' => $studentID])
+                     ->update('online_exam_violations', [
+                         'violation_count' => $count,
+                         'last_type'       => $type,
+                         'updated_at'      => date('Y-m-d H:i:s'),
+                     ]);
+        } else {
+            $this->db->insert('online_exam_violations', [
+                'exam_id'         => $examID,
+                'student_id'      => $studentID,
+                'violation_count' => $count,
+                'last_type'       => $type,
+                'updated_at'      => date('Y-m-d H:i:s'),
+            ]);
+        }
+        echo json_encode(['status' => 1]);
+    }
+
     public function offline_payments()
     {
         if ($_POST) {

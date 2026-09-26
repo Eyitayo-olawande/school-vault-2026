@@ -50,12 +50,13 @@ $active  = ($now >= strtotime($exam->exam_start) && $now <= $examEnd && $exam->p
                             <th>Student</th>
                             <th>Progress</th>
                             <th>Answered</th>
+                            <th>Violations</th>
                             <th>Status</th>
                             <th>Submitted At</th>
                         </tr>
                     </thead>
                     <tbody id="lm-tbody">
-                        <tr><td colspan="6" class="text-center text-muted">Loading&hellip;</td></tr>
+                        <tr><td colspan="7" class="text-center text-muted">Loading&hellip;</td></tr>
                     </tbody>
                 </table>
             </div>
@@ -93,11 +94,16 @@ function lmLoad() {
                   + '<span style="position:absolute;top:-1px;left:4px;font-size:10px;line-height:14px;color:#333">' + pct + '%</span>'
                   + '</div></td>';
             html += '<td>' + s.answered + ' / ' + totalQ + '</td>';
+            var violCount = s.violations || 0;
+            var violBadge = violCount > 0
+                ? '<span class="label label-warning" title="' + (s.last_violation || '') + '">' + violCount + '</span>'
+                : '<span class="text-muted">0</span>';
+            html += '<td>' + violBadge + '</td>';
             html += '<td>' + badge + '</td>';
             html += '<td>' + subTime + '</td>';
             html += '</tr>';
         });
-        if (!html) html = '<tr><td colspan="6" class="text-center text-muted">No students have started yet.</td></tr>';
+        if (!html) html = '<tr><td colspan="7" class="text-center text-muted">No students have started yet.</td></tr>';
         $('#lm-tbody').html(html);
         $('#lm-count-active').text(active);
         $('#lm-count-submitted').text(submitted);
