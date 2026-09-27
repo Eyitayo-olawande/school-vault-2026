@@ -1408,6 +1408,24 @@ class Onlineexam extends Admin_Controller
         $this->load->view('layout/index', $this->data);
     }
 
+    public function liveMonitorSelect()
+    {
+        if (!get_permission('online_exam', 'is_view')) { access_denied(); }
+        $this->data['exams'] = $this->db
+            ->select('online_exam.id, online_exam.title, online_exam.exam_start, online_exam.exam_end,
+                      online_exam.publish_status, class.name as class_name, sy.school_year as session_label')
+            ->from('online_exam')
+            ->join('class', 'class.id = online_exam.class_id', 'left')
+            ->join('schoolyear sy', 'sy.id = online_exam.session_id', 'left')
+            ->order_by('online_exam.exam_start', 'desc')
+            ->limit(100)
+            ->get()->result_array();
+        $this->data['title']     = 'Live Monitor — Select Exam';
+        $this->data['sub_page']  = 'onlineexam/live_monitor_select';
+        $this->data['main_menu'] = 'onlineexam';
+        $this->load->view('layout/index', $this->data);
+    }
+
     public function liveMonitor($examID = '')
     {
         if (!get_permission('online_exam', 'is_view')) { access_denied(); }
