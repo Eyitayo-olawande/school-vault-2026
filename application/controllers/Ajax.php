@@ -294,6 +294,7 @@ class Ajax extends MY_Controller
             if (!is_superadmin_loggedin()) {
                 $this->db->where('subject_assign.branch_id', get_loggedin_branch_id());
             }
+            $this->db->group_by('subject_assign.subject_id');
             $subjects = $this->db->get()->result_array();
             if (count($subjects)) {
                 $html .= '<option value="">' . translate('select') . '</option>';

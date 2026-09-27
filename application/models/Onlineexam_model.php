@@ -776,6 +776,7 @@ class Onlineexam_model extends MY_Model
         $this->db->join('subject', 'subject.id = subject_assign.subject_id', 'left');
         $this->db->where('class_id', $classID);
         $this->db->where('session_id', get_session_id());
+        $this->db->group_by('subject_assign.subject_id');
         $query = $this->db->get();
         return $query;
     }
