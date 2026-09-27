@@ -1276,7 +1276,14 @@ class Onlineexam extends Admin_Controller
     {
         if (!get_permission('online_exam', 'is_view')) { access_denied(); }
         $examID = (int)$examID;
-        $exam = $this->onlineexam_model->getExamDetails($examID, false);
+        // Query directly — bypass session_id filter so report works regardless of active session
+        $exam = $this->db->select('online_exam.*, class.name as class_name, branch.name as branchname,
+                (SELECT COUNT(id) FROM questions_manage WHERE questions_manage.onlineexam_id = online_exam.id) as questions_qty')
+            ->from('online_exam')
+            ->join('branch', 'branch.id = online_exam.branch_id', 'left')
+            ->join('class', 'class.id = online_exam.class_id', 'left')
+            ->where('online_exam.id', $examID)
+            ->get()->row();
         if (empty($exam)) { access_denied(); }
 
         // All submitted students
@@ -1404,7 +1411,14 @@ class Onlineexam extends Admin_Controller
     public function liveMonitor($examID = '')
     {
         if (!get_permission('online_exam', 'is_view')) { access_denied(); }
-        $exam = $this->onlineexam_model->getExamDetails((int)$examID, false);
+        // Query directly — bypass session_id filter so monitor works regardless of active session
+        $exam = $this->db->select('online_exam.*, class.name as class_name, branch.name as branchname,
+                (SELECT COUNT(id) FROM questions_manage WHERE questions_manage.onlineexam_id = online_exam.id) as questions_qty')
+            ->from('online_exam')
+            ->join('branch', 'branch.id = online_exam.branch_id', 'left')
+            ->join('class', 'class.id = online_exam.class_id', 'left')
+            ->where('online_exam.id', (int)$examID)
+            ->get()->row();
         if (empty($exam)) { access_denied(); }
         $this->data['exam']      = $exam;
         $this->data['examID']    = (int)$examID;
