@@ -342,14 +342,31 @@ class Paystack extends CI_Controller {
         }
     }
 
-    // Build an array of outstanding (allocation_id, type_id, balance) for a student in the current session.
+    // Build an array of outstanding (allocation_id, type_id, balance) for a student.
+    // Only the live allocation per fee group is considered — the one with the highest
+    // session_id for this student+group_id pair. Ghost allocations left behind by the
+    // promotion migration (session 4/5) are excluded by the NOT EXISTS clause. Without
+    // it those rows carried the lowest allocation_ids, so build_proportional_inserts
+    // sorted them first and drained the whole payment into a dead allocation while the
+    // live one still showed the fee outstanding.
+    //
+    // Payment priority is NOT enforced here: build_proportional_inserts re-sorts by
+    // allocation_id and settles oldest-first, letting any surplus flow on to later
+    // sessions. Cutting the list off at the earliest unpaid session would strand that
+    // surplus in the wallet instead.
     private function build_fee_balances($student_id) {
-        // No session filter: a promoted student's old-session outstanding fees must
-        // also receive DVA payments. session_id = current only would silently skip
-        // prior-year balances after promotion.
-        $allocations = $this->db
-            ->where('student_id', $student_id)
-            ->get('fee_allocation')->result_array();
+        $allocations = $this->db->query("
+            SELECT fa.id, fa.group_id, fa.session_id
+            FROM fee_allocation fa
+            WHERE fa.student_id = ?
+              AND NOT EXISTS (
+                  SELECT 1 FROM fee_allocation newer
+                  WHERE newer.student_id = fa.student_id
+                    AND newer.group_id   = fa.group_id
+                    AND newer.session_id > fa.session_id
+              )
+            ORDER BY fa.session_id ASC
+        ", [$student_id])->result_array();
 
         $fee_balances = [];
         foreach ($allocations as $alloc) {

@@ -151,6 +151,24 @@
 								</div>
 							</div>
 							<div class="form-group">
+								<label class="col-md-3 control-label">Term</label>
+								<div class="col-md-6">
+									<?php
+										$arrayTerm = ['' => translate('select'), '1st' => '1st Term', '2nd' => '2nd Term', '3rd' => '3rd Term'];
+										echo form_dropdown("term", $arrayTerm, $questions['term'] ?? '', "class='form-control' data-plugin-selectTwo data-width='100%' data-minimum-results-for-search='Infinity'");
+									?>
+								</div>
+							</div>
+							<div class="form-group">
+								<label class="col-md-3 control-label">CA Type</label>
+								<div class="col-md-6">
+									<?php
+										$arrayCaType = ['GENERAL' => 'General', 'CA1' => 'CA 1', 'CA2' => 'CA 2', 'EXAM' => 'Exam'];
+										echo form_dropdown("ca_type", $arrayCaType, $questions['ca_type'] ?? 'GENERAL', "class='form-control' data-plugin-selectTwo data-width='100%' data-minimum-results-for-search='Infinity'");
+									?>
+								</div>
+							</div>
+							<div class="form-group">
 								<label class="col-md-3 control-label"><?=translate('mark')?> <span class="required">*</span></label>
 								<div class="col-md-6">
 									<input type="text" class="form-control" name="mark" autocomplete="off" value="<?php echo $questions['mark'] ?>">
@@ -165,6 +183,20 @@
 								</div>
 							</div>
 
+							<div class="form-group">
+								<label class="col-md-3 control-label">Question Image</label>
+								<div class="col-md-6">
+									<?php if (!empty($questions['image'])): ?>
+									<div class="mb-sm">
+									    <img src="<?=base_url($questions['image'])?>" alt="Current image" style="max-height:80px;border:1px solid #ddd;border-radius:3px;display:block;margin-bottom:6px">
+									    <label style="font-weight:400"><input type="checkbox" name="remove_image" value="1"> Remove image</label>
+									</div>
+									<input type="hidden" name="question_image_current" value="<?=htmlspecialchars($questions['image'])?>">
+									<?php endif; ?>
+									<input type="file" name="question_image" accept="image/jpeg,image/png,image/gif,image/webp">
+									<p class="text-muted" style="font-size:11px;margin-top:4px">Optional. JPG/PNG/GIF/WEBP, max 2MB.</p>
+								</div>
+							</div>
 							<div class="form-group">
 								<label class="col-md-3 control-label"><?=translate('option')?> 1 <span class="required">*</span></label>
 								<div class="col-md-6">
@@ -260,6 +292,24 @@
 								</div>
 							</div>
 							<div class="form-group">
+								<label class="col-md-3 control-label">Term</label>
+								<div class="col-md-6">
+									<?php
+										$arrayTerm = ['' => translate('select'), '1st' => '1st Term', '2nd' => '2nd Term', '3rd' => '3rd Term'];
+										echo form_dropdown("term", $arrayTerm, $questions['term'] ?? '', "class='form-control' data-plugin-selectTwo data-width='100%' data-minimum-results-for-search='Infinity'");
+									?>
+								</div>
+							</div>
+							<div class="form-group">
+								<label class="col-md-3 control-label">CA Type</label>
+								<div class="col-md-6">
+									<?php
+										$arrayCaType = ['GENERAL' => 'General', 'CA1' => 'CA 1', 'CA2' => 'CA 2', 'EXAM' => 'Exam'];
+										echo form_dropdown("ca_type", $arrayCaType, $questions['ca_type'] ?? 'GENERAL', "class='form-control' data-plugin-selectTwo data-width='100%' data-minimum-results-for-search='Infinity'");
+									?>
+								</div>
+							</div>
+							<div class="form-group">
 								<label class="col-md-3 control-label"><?=translate('mark')?> <span class="required">*</span></label>
 								<div class="col-md-6">
 									<input type="text" class="form-control" name="mark" autocomplete="off" value="<?php echo $questions['mark'] ?>">
@@ -271,6 +321,20 @@
 								<div class="col-md-6">
 									<textarea name="question" class="question_note"><?php echo $questions['question'] ?></textarea>
 									<span class="error"></span>
+								</div>
+							</div>
+							<div class="form-group">
+								<label class="col-md-3 control-label">Question Image</label>
+								<div class="col-md-6">
+									<?php if (!empty($questions['image'])): ?>
+									<div class="mb-sm">
+									    <img src="<?=base_url($questions['image'])?>" alt="Current image" style="max-height:80px;border:1px solid #ddd;border-radius:3px;display:block;margin-bottom:6px">
+									    <label style="font-weight:400"><input type="checkbox" name="remove_image" value="1"> Remove image</label>
+									</div>
+									<input type="hidden" name="question_image_current" value="<?=htmlspecialchars($questions['image'])?>">
+									<?php endif; ?>
+									<input type="file" name="question_image" accept="image/jpeg,image/png,image/gif,image/webp">
+									<p class="text-muted" style="font-size:11px;margin-top:4px">Optional. JPG/PNG/GIF/WEBP, max 2MB.</p>
 								</div>
 							</div>
 							<div class="form-group">
@@ -362,6 +426,24 @@
 								</div>
 							</div>
 							<div class="form-group">
+								<label class="col-md-3 control-label">Term</label>
+								<div class="col-md-6">
+									<?php
+										$arrayTerm = ['' => translate('select'), '1st' => '1st Term', '2nd' => '2nd Term', '3rd' => '3rd Term'];
+										echo form_dropdown("term", $arrayTerm, $questions['term'] ?? '', "class='form-control' data-plugin-selectTwo data-width='100%' data-minimum-results-for-search='Infinity'");
+									?>
+								</div>
+							</div>
+							<div class="form-group">
+								<label class="col-md-3 control-label">CA Type</label>
+								<div class="col-md-6">
+									<?php
+										$arrayCaType = ['GENERAL' => 'General', 'CA1' => 'CA 1', 'CA2' => 'CA 2', 'EXAM' => 'Exam'];
+										echo form_dropdown("ca_type", $arrayCaType, $questions['ca_type'] ?? 'GENERAL', "class='form-control' data-plugin-selectTwo data-width='100%' data-minimum-results-for-search='Infinity'");
+									?>
+								</div>
+							</div>
+							<div class="form-group">
 								<label class="col-md-3 control-label"><?=translate('mark')?> <span class="required">*</span></label>
 								<div class="col-md-6">
 									<input type="text" class="form-control" name="mark" autocomplete="off" value="<?php echo $questions['mark'] ?>">
@@ -373,6 +455,20 @@
 								<div class="col-md-6">
 									<textarea name="question" class="question_note"><?php echo $questions['question'] ?></textarea>
 									<span class="error"></span>
+								</div>
+							</div>
+							<div class="form-group">
+								<label class="col-md-3 control-label">Question Image</label>
+								<div class="col-md-6">
+									<?php if (!empty($questions['image'])): ?>
+									<div class="mb-sm">
+									    <img src="<?=base_url($questions['image'])?>" alt="Current image" style="max-height:80px;border:1px solid #ddd;border-radius:3px;display:block;margin-bottom:6px">
+									    <label style="font-weight:400"><input type="checkbox" name="remove_image" value="1"> Remove image</label>
+									</div>
+									<input type="hidden" name="question_image_current" value="<?=htmlspecialchars($questions['image'])?>">
+									<?php endif; ?>
+									<input type="file" name="question_image" accept="image/jpeg,image/png,image/gif,image/webp">
+									<p class="text-muted" style="font-size:11px;margin-top:4px">Optional. JPG/PNG/GIF/WEBP, max 2MB.</p>
 								</div>
 							</div>
 							<div class="form-group">
@@ -439,6 +535,24 @@
 								</div>
 							</div>
 							<div class="form-group">
+								<label class="col-md-3 control-label">Term</label>
+								<div class="col-md-6">
+									<?php
+										$arrayTerm = ['' => translate('select'), '1st' => '1st Term', '2nd' => '2nd Term', '3rd' => '3rd Term'];
+										echo form_dropdown("term", $arrayTerm, $questions['term'] ?? '', "class='form-control' data-plugin-selectTwo data-width='100%' data-minimum-results-for-search='Infinity'");
+									?>
+								</div>
+							</div>
+							<div class="form-group">
+								<label class="col-md-3 control-label">CA Type</label>
+								<div class="col-md-6">
+									<?php
+										$arrayCaType = ['GENERAL' => 'General', 'CA1' => 'CA 1', 'CA2' => 'CA 2', 'EXAM' => 'Exam'];
+										echo form_dropdown("ca_type", $arrayCaType, $questions['ca_type'] ?? 'GENERAL', "class='form-control' data-plugin-selectTwo data-width='100%' data-minimum-results-for-search='Infinity'");
+									?>
+								</div>
+							</div>
+							<div class="form-group">
 								<label class="col-md-3 control-label"><?=translate('mark')?> <span class="required">*</span></label>
 								<div class="col-md-6">
 									<input type="text" class="form-control" name="mark" autocomplete="off" value="<?php echo $questions['mark'] ?>">
@@ -450,6 +564,20 @@
 								<div class="col-md-6">
 									<textarea name="question" class="question_note"><?php echo $questions['question'] ?></textarea>
 									<span class="error"></span>
+								</div>
+							</div>
+							<div class="form-group">
+								<label class="col-md-3 control-label">Question Image</label>
+								<div class="col-md-6">
+									<?php if (!empty($questions['image'])): ?>
+									<div class="mb-sm">
+									    <img src="<?=base_url($questions['image'])?>" alt="Current image" style="max-height:80px;border:1px solid #ddd;border-radius:3px;display:block;margin-bottom:6px">
+									    <label style="font-weight:400"><input type="checkbox" name="remove_image" value="1"> Remove image</label>
+									</div>
+									<input type="hidden" name="question_image_current" value="<?=htmlspecialchars($questions['image'])?>">
+									<?php endif; ?>
+									<input type="file" name="question_image" accept="image/jpeg,image/png,image/gif,image/webp">
+									<p class="text-muted" style="font-size:11px;margin-top:4px">Optional. JPG/PNG/GIF/WEBP, max 2MB.</p>
 								</div>
 							</div>
 							<div class="form-group">

@@ -28,6 +28,7 @@ class Onlineexam_model extends MY_Model
             'marks_display' => 0,
             'neg_mark' => (isset($data['negative_marking']) ? 1 : 0),
             'marks_display' => (isset($data['marks_display']) ? 1 : 0),
+            'notify_parents' => (isset($data['notify_parents']) ? 1 : 0),
             'question_type' => $data['question_type'],
             'fee' => ($data['exam_type'] == 1 ? $data['exam_fee'] : 0),
             'exam_type' =>  $data['exam_type'],
@@ -150,6 +151,7 @@ class Onlineexam_model extends MY_Model
                 }
             }
             $action .= '<a href="' . base_url('onlineexam/question_list/' . $record->id) . '" class="btn btn-circle btn-default icon" data-toggle="tooltip" data-original-title="' . translate('view') ." ". translate('question') . '"> <i class="fas fa-list-check"></i></a>';
+            $action .= '<a href="' . base_url('onlineexam/exam_students/' . $record->id) . '" class="btn btn-circle btn-default icon" data-toggle="tooltip" data-original-title="Student Status / Restore"> <i class="fas fa-users"></i></a>';
             if ($record->publish_status == 0) {
                 $action .= '<a href="' . base_url('onlineexam/manage_question/' . $record->id) . '" class="btn btn-circle btn-default icon" data-toggle="tooltip" data-original-title="' . translate('add_questions') . '"> <i class="fas fa-question"></i></a>';
             }
@@ -261,6 +263,9 @@ class Onlineexam_model extends MY_Model
             'opt_4' => $this->tagRemove($this->input->post('option4', false)),
             'answer' => $answer,
             'mark' => $this->input->post('mark'),
+            'term' => $this->input->post('term') ?: null,
+            'ca_type' => $this->input->post('ca_type') ?: 'GENERAL',
+            'session_id' => get_session_id(),
         );
 
         if (!empty($classID)) {
@@ -275,6 +280,36 @@ class Onlineexam_model extends MY_Model
         if (!empty($branchID)) {
             $questionsExam['branch_id'] = $branchID;
         }
+
+        // Handle image upload
+        $currentImage = $this->input->post('question_image_current') ?: null;
+        if (!empty($_FILES['question_image']['name'])) {
+            if (!is_dir(FCPATH . 'uploads/exam_media')) {
+                mkdir(FCPATH . 'uploads/exam_media', 0755, true);
+            }
+            $this->load->library('upload');
+            $imgConfig = [
+                'upload_path'   => FCPATH . 'uploads/exam_media/',
+                'allowed_types' => 'jpg|jpeg|png|gif|webp',
+                'max_size'      => 2048,
+                'file_name'     => uniqid('qimg_'),
+            ];
+            $this->upload->initialize($imgConfig);
+            if ($this->upload->do_upload('question_image')) {
+                // Delete old image on replacement
+                if (!empty($currentImage) && file_exists(FCPATH . $currentImage)) {
+                    @unlink(FCPATH . $currentImage);
+                }
+                $currentImage = 'uploads/exam_media/' . $this->upload->data('file_name');
+            }
+        } elseif ($this->input->post('remove_image') == '1') {
+            if (!empty($currentImage) && file_exists(FCPATH . $currentImage)) {
+                @unlink(FCPATH . $currentImage);
+            }
+            $currentImage = null;
+        }
+        $questionsExam['image'] = $currentImage;
+
         if (empty($questionID)) {
             $questionsExam['created_by'] = get_loggedin_user_id();
             $this->db->insert('questions', $questionsExam);
@@ -383,6 +418,16 @@ class Onlineexam_model extends MY_Model
             $search_arr[] = " `questions`.`subject_id` = $subjectID ";
         }
 
+        $term = isset($postData['term']) ? $postData['term'] : '';
+        if ($term != '') {
+            $search_arr[] = " `questions`.`term` = '" . $this->db->escape_str($term) . "' ";
+        }
+
+        $caType = isset($postData['ca_type']) ? $postData['ca_type'] : '';
+        if ($caType != '') {
+            $search_arr[] = " `questions`.`ca_type` = '" . $this->db->escape_str($caType) . "' ";
+        }
+
         if (count($search_arr) > 0) {
             $searchQuery = implode("AND", $search_arr);
         }
@@ -434,6 +479,8 @@ class Onlineexam_model extends MY_Model
             $row[] = $record->subject_name;
             $row[] = $question_type[$record->type];
             $row[] = $arrayLevel[$record->level];
+            $row[] = $record->term ?? '—';
+            $row[] = $record->ca_type ?? 'GENERAL';
             $row[] = '<div class="form-group"><input type="text" class="form-control" name="question[' . $key . '][marks]" value="' . $record->marks . '"><span class="error"></span></div>';
             if ($negMark == 1) {
                 $row[] = '<div class="form-group"><input type="text" class="form-control" name="question[' . $key . '][negative_marks]" value="' . $record->neg_marks . '"><span class="error"></span></div>';
@@ -466,6 +513,13 @@ class Onlineexam_model extends MY_Model
         $columnSortOrder = empty($postData['order'][0]['dir']) ? 'asc' : $postData['order'][0]['dir']; // asc or desc
         $column_order = array('`questions`.`id`');
 
+        $filterSession = isset($postData['session_id'])  ? intval($postData['session_id'])  : 0;
+        $filterClass   = isset($postData['class_id'])   ? intval($postData['class_id'])   : 0;
+        $filterSubject = isset($postData['subject_id'])  ? intval($postData['subject_id'])  : 0;
+        $filterLevel   = isset($postData['level'])       ? intval($postData['level'])       : 0;
+        $filterTerm    = isset($postData['term'])        ? trim($postData['term'])          : '';
+        $filterCaType  = isset($postData['ca_type'])     ? trim($postData['ca_type'])       : '';
+
         $search_arr = array();
         $searchQuery = "";
         if ($searchValue != '') {
@@ -479,6 +533,25 @@ class Onlineexam_model extends MY_Model
             $column_order[] = '`questions`.`branch_id`';
         }
 
+        if ($filterSession > 0) {
+            $search_arr[] = " `questions`.`session_id` = $filterSession ";
+        }
+        if ($filterClass > 0) {
+            $search_arr[] = " `questions`.`class_id` = $filterClass ";
+        }
+        if ($filterSubject > 0) {
+            $search_arr[] = " `questions`.`subject_id` = $filterSubject ";
+        }
+        if ($filterLevel > 0) {
+            $search_arr[] = " `questions`.`level` = $filterLevel ";
+        }
+        if ($filterTerm !== '') {
+            $search_arr[] = " `questions`.`term` = '" . $this->db->escape_str($filterTerm) . "' ";
+        }
+        if ($filterCaType !== '') {
+            $search_arr[] = " `questions`.`ca_type` = '" . $this->db->escape_str($filterCaType) . "' ";
+        }
+
         // order
         $column_order[] = '`questions`.`question`';
         $column_order[] = '`group_name`';
@@ -486,6 +559,8 @@ class Onlineexam_model extends MY_Model
         $column_order[] = '`subject`.`id`';
         $column_order[] = '`questions`.`type`';
         $column_order[] = '`questions`.`level`';
+        $column_order[] = '`questions`.`term`';
+        $column_order[] = '`questions`.`ca_type`';
 
         if (count($search_arr) > 0) {
             $searchQuery = implode("AND", $search_arr);
@@ -510,11 +585,14 @@ class Onlineexam_model extends MY_Model
         $totalRecordwithFilter = count($records);
 
         // Fetch records
-        $sql = "SELECT `questions`.*, `branch`.`name`, `subject`.`name` as `subject_name`, `class`.`name` as `class_name`, `section`.`name` as `section_name`, `question_group`.`name` as `group_name` FROM `questions` INNER JOIN `branch` ON `branch`.`id` = `questions`.`branch_id` LEFT JOIN `class` ON `class`.`id` = `questions`.`class_id` LEFT JOIN `section` ON `section`.`id` = `questions`.`section_id` LEFT JOIN `subject` ON `subject`.`id` = `questions`.`subject_id` LEFT JOIN `question_group` ON `question_group`.`id` = `questions`.`group_id`";
+        $sql = "SELECT `questions`.`id`, `questions`.`question`, `questions`.`type`, `questions`.`level`, `questions`.`term`, `questions`.`ca_type`, `branch`.`name`, `subject`.`name` as `subject_name`, `class`.`name` as `class_name`, `section`.`name` as `section_name`, `question_group`.`name` as `group_name` FROM `questions` INNER JOIN `branch` ON `branch`.`id` = `questions`.`branch_id` LEFT JOIN `class` ON `class`.`id` = `questions`.`class_id` LEFT JOIN `section` ON `section`.`id` = `questions`.`section_id` LEFT JOIN `subject` ON `subject`.`id` = `questions`.`subject_id` LEFT JOIN `question_group` ON `question_group`.`id` = `questions`.`group_id`";
         if (!empty($searchQuery)) {
             $sql .= " WHERE " . $searchQuery;
         }
-        $sql .= " ORDER BY " . $column_order[$columnIndex] . " $columnSortOrder LIMIT $start, $rowperpage";
+        $sql .= " ORDER BY " . $column_order[$columnIndex] . " $columnSortOrder";
+        if ($rowperpage != -1) {
+            $sql .= " LIMIT $start, $rowperpage";
+        }
         $records = $this->db->query($sql)->result();
 
         $data = array();
@@ -528,6 +606,7 @@ class Onlineexam_model extends MY_Model
             $action .= '<a href="' . base_url('onlineexam/question_edit/' . $record->id) . '" class="btn btn-circle btn-default icon" data-toggle="tooltip" data-original-title="' . translate('edit') . '"><i class="fas fa-pen-nib"></i></a>';
             $action .= btn_delete('onlineexam/question_delete/' . $record->id);
 
+            $row[] = '<input type="checkbox" class="q-chk" value="' . $record->id . '">';
             $row[] = $count++;
             if (is_superadmin_loggedin()) {
                 $row[] = $record->name;
@@ -538,6 +617,8 @@ class Onlineexam_model extends MY_Model
             $row[] = $record->subject_name;
             $row[] = $question_type[$record->type];
             $row[] = $arrayLevel[$record->level];
+            $row[] = $record->term ?? '—';
+            $row[] = $record->ca_type ?? 'GENERAL';
             $row[] = $action;
             $data[] = $row;
         }
@@ -603,15 +684,83 @@ class Onlineexam_model extends MY_Model
         return $r->att;
     }
 
+    public function getExtraMinutes($onlineexamID)
+    {
+        $r = $this->db->select('extra_minutes')
+            ->where(['student_id' => get_loggedin_user_id(), 'online_exam_id' => $onlineexamID])
+            ->get('online_exam_attempts')->row();
+        return $r ? (int)$r->extra_minutes : 0;
+    }
+
     public function addStudentAttemts($onlineexamID)
     {
+        $now   = date('Y-m-d H:i:s');
         $query = $this->db->where(array('student_id' => get_loggedin_user_id(), 'online_exam_id' => $onlineexamID))->get('online_exam_attempts');
         if ($query->num_rows() > 0) {
             $this->db->set('count', 'count+1', false);
+            $this->db->set('started_at', $now);
             $this->db->where('id', $query->row()->id);
             $this->db->update('online_exam_attempts');
         } else {
-            $this->db->insert('online_exam_attempts', ['student_id' => get_loggedin_user_id(), 'online_exam_id' => $onlineexamID, 'count' => 1]);
+            $this->db->insert('online_exam_attempts', [
+                'student_id'    => get_loggedin_user_id(),
+                'online_exam_id'=> $onlineexamID,
+                'count'         => 1,
+                'started_at'    => $now,
+            ]);
+        }
+    }
+
+    public function getActiveAttempt($onlineexamID)
+    {
+        return $this->db
+            ->where(['student_id' => get_loggedin_user_id(), 'online_exam_id' => $onlineexamID])
+            ->where('started_at IS NOT NULL', null, false)
+            ->get('online_exam_attempts')->row();
+    }
+
+    public function getExamStudents($examID)
+    {
+        $exam = $this->db->select('class_id, section_id, branch_id')->where('id', $examID)->get('online_exam')->row();
+        if (empty($exam)) return [];
+
+        $sectionIDs = json_decode($exam->section_id, true);
+        if (empty($sectionIDs) || !is_array($sectionIDs)) $sectionIDs = [];
+
+        $this->db->select('
+            s.id AS student_id,
+            CONCAT_WS(" ", s.first_name, s.last_name) AS fullname,
+            s.register_no,
+            se.name AS section_name,
+            IFNULL(oea.count, 0) AS attempt_count,
+            IFNULL(oea.extra_minutes, 0) AS extra_minutes,
+            oes.id AS submitted_id
+        ');
+        $this->db->from('enroll e');
+        $this->db->join('student s', 's.id = e.student_id');
+        $this->db->join('section se', 'se.id = e.section_id', 'left');
+        $this->db->join('online_exam_attempts oea', 'oea.student_id = s.id AND oea.online_exam_id = ' . (int)$examID, 'left');
+        $this->db->join('online_exam_submitted oes', 'oes.student_id = s.id AND oes.online_exam_id = ' . (int)$examID, 'left');
+        $this->db->where('e.branch_id', $exam->branch_id);
+        $this->db->where('e.class_id', $exam->class_id);
+        $this->db->where('(e.is_alumni IS NULL OR e.is_alumni = 0)');
+        if (!empty($sectionIDs)) {
+            $this->db->where_in('e.section_id', $sectionIDs);
+        }
+        $this->db->where('e.session_id', get_session_id());
+        $this->db->order_by('se.name ASC, s.register_no ASC');
+        return $this->db->get()->result_array();
+    }
+
+    public function restoreStudentExam($studentID, $examID, $extraMinutes)
+    {
+        $this->db->where(['student_id' => $studentID, 'online_exam_id' => $examID])->delete('online_exam_submitted');
+        $row = $this->db->where(['student_id' => $studentID, 'online_exam_id' => $examID])->get('online_exam_attempts')->row();
+        if ($row) {
+            $newCount = max(0, $row->count - 1);
+            $this->db->where('id', $row->id)->update('online_exam_attempts', ['count' => $newCount, 'extra_minutes' => (int)$extraMinutes]);
+        } else {
+            $this->db->insert('online_exam_attempts', ['student_id' => $studentID, 'online_exam_id' => $examID, 'count' => 0, 'extra_minutes' => (int)$extraMinutes]);
         }
     }
 
@@ -648,6 +797,7 @@ class Onlineexam_model extends MY_Model
         $this->db->join('subject', 'subject.id = subject_assign.subject_id', 'left');
         $this->db->where('class_id', $classID);
         $this->db->where('session_id', get_session_id());
+        $this->db->group_by('subject_assign.subject_id');
         $query = $this->db->get();
         return $query;
     }

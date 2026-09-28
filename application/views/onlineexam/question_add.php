@@ -145,6 +145,24 @@
 								</div>
 							</div>
 							<div class="form-group">
+								<label class="col-md-3 control-label">Term</label>
+								<div class="col-md-6">
+									<?php
+										$arrayTerm = ['' => translate('select'), '1st' => '1st Term', '2nd' => '2nd Term', '3rd' => '3rd Term'];
+										echo form_dropdown("term", $arrayTerm, set_value('term'), "class='form-control' data-plugin-selectTwo data-width='100%' data-minimum-results-for-search='Infinity'");
+									?>
+								</div>
+							</div>
+							<div class="form-group">
+								<label class="col-md-3 control-label">CA Type</label>
+								<div class="col-md-6">
+									<?php
+										$arrayCaType = ['GENERAL' => 'General', 'CA1' => 'CA 1', 'CA2' => 'CA 2', 'EXAM' => 'Exam'];
+										echo form_dropdown("ca_type", $arrayCaType, set_value('ca_type', 'GENERAL'), "class='form-control' data-plugin-selectTwo data-width='100%' data-minimum-results-for-search='Infinity'");
+									?>
+								</div>
+							</div>
+							<div class="form-group">
 								<label class="col-md-3 control-label"><?=translate('mark')?> <span class="required">*</span></label>
 								<div class="col-md-6">
 									<input type="text" class="form-control" name="mark" autocomplete="off" value="">
@@ -159,6 +177,13 @@
 								</div>
 							</div>
 
+							<div class="form-group">
+								<label class="col-md-3 control-label">Question Image</label>
+								<div class="col-md-6">
+									<input type="file" name="question_image" accept="image/jpeg,image/png,image/gif,image/webp">
+									<p class="text-muted" style="font-size:11px;margin-top:4px">Optional. JPG/PNG/GIF/WEBP, max 2MB.</p>
+								</div>
+							</div>
 							<div class="form-group">
 								<label class="col-md-3 control-label"><?=translate('option')?> 1 <span class="required">*</span></label>
 								<div class="col-md-6">
@@ -248,6 +273,24 @@
 								</div>
 							</div>
 							<div class="form-group">
+								<label class="col-md-3 control-label">Term</label>
+								<div class="col-md-6">
+									<?php
+										$arrayTerm = ['' => translate('select'), '1st' => '1st Term', '2nd' => '2nd Term', '3rd' => '3rd Term'];
+										echo form_dropdown("term", $arrayTerm, set_value('term'), "class='form-control' data-plugin-selectTwo data-width='100%' data-minimum-results-for-search='Infinity'");
+									?>
+								</div>
+							</div>
+							<div class="form-group">
+								<label class="col-md-3 control-label">CA Type</label>
+								<div class="col-md-6">
+									<?php
+										$arrayCaType = ['GENERAL' => 'General', 'CA1' => 'CA 1', 'CA2' => 'CA 2', 'EXAM' => 'Exam'];
+										echo form_dropdown("ca_type", $arrayCaType, set_value('ca_type', 'GENERAL'), "class='form-control' data-plugin-selectTwo data-width='100%' data-minimum-results-for-search='Infinity'");
+									?>
+								</div>
+							</div>
+							<div class="form-group">
 								<label class="col-md-3 control-label"><?=translate('mark')?> <span class="required">*</span></label>
 								<div class="col-md-6">
 									<input type="text" class="form-control" name="mark" autocomplete="off" value="">
@@ -259,6 +302,13 @@
 								<div class="col-md-6">
 									<textarea name="question" class="question_note"></textarea>
 									<span class="error"></span>
+								</div>
+							</div>
+							<div class="form-group">
+								<label class="col-md-3 control-label">Question Image</label>
+								<div class="col-md-6">
+									<input type="file" name="question_image" accept="image/jpeg,image/png,image/gif,image/webp">
+									<p class="text-muted" style="font-size:11px;margin-top:4px">Optional. JPG/PNG/GIF/WEBP, max 2MB.</p>
 								</div>
 							</div>
 							<div class="form-group">
@@ -349,6 +399,24 @@
 								</div>
 							</div>
 							<div class="form-group">
+								<label class="col-md-3 control-label">Term</label>
+								<div class="col-md-6">
+									<?php
+										$arrayTerm = ['' => translate('select'), '1st' => '1st Term', '2nd' => '2nd Term', '3rd' => '3rd Term'];
+										echo form_dropdown("term", $arrayTerm, set_value('term'), "class='form-control' data-plugin-selectTwo data-width='100%' data-minimum-results-for-search='Infinity'");
+									?>
+								</div>
+							</div>
+							<div class="form-group">
+								<label class="col-md-3 control-label">CA Type</label>
+								<div class="col-md-6">
+									<?php
+										$arrayCaType = ['GENERAL' => 'General', 'CA1' => 'CA 1', 'CA2' => 'CA 2', 'EXAM' => 'Exam'];
+										echo form_dropdown("ca_type", $arrayCaType, set_value('ca_type', 'GENERAL'), "class='form-control' data-plugin-selectTwo data-width='100%' data-minimum-results-for-search='Infinity'");
+									?>
+								</div>
+							</div>
+							<div class="form-group">
 								<label class="col-md-3 control-label"><?=translate('mark')?> <span class="required">*</span></label>
 								<div class="col-md-6">
 									<input type="text" class="form-control" name="mark" autocomplete="off" value="">
@@ -360,6 +428,13 @@
 								<div class="col-md-6">
 									<textarea name="question" class="question_note"></textarea>
 									<span class="error"></span>
+								</div>
+							</div>
+							<div class="form-group">
+								<label class="col-md-3 control-label">Question Image</label>
+								<div class="col-md-6">
+									<input type="file" name="question_image" accept="image/jpeg,image/png,image/gif,image/webp">
+									<p class="text-muted" style="font-size:11px;margin-top:4px">Optional. JPG/PNG/GIF/WEBP, max 2MB.</p>
 								</div>
 							</div>
 							<div class="form-group">
@@ -416,6 +491,24 @@
 								</div>
 							</div>
 							<div class="form-group">
+								<label class="col-md-3 control-label">Term</label>
+								<div class="col-md-6">
+									<?php
+										$arrayTerm = ['' => translate('select'), '1st' => '1st Term', '2nd' => '2nd Term', '3rd' => '3rd Term'];
+										echo form_dropdown("term", $arrayTerm, set_value('term'), "class='form-control' data-plugin-selectTwo data-width='100%' data-minimum-results-for-search='Infinity'");
+									?>
+								</div>
+							</div>
+							<div class="form-group">
+								<label class="col-md-3 control-label">CA Type</label>
+								<div class="col-md-6">
+									<?php
+										$arrayCaType = ['GENERAL' => 'General', 'CA1' => 'CA 1', 'CA2' => 'CA 2', 'EXAM' => 'Exam'];
+										echo form_dropdown("ca_type", $arrayCaType, set_value('ca_type', 'GENERAL'), "class='form-control' data-plugin-selectTwo data-width='100%' data-minimum-results-for-search='Infinity'");
+									?>
+								</div>
+							</div>
+							<div class="form-group">
 								<label class="col-md-3 control-label"><?=translate('mark')?> <span class="required">*</span></label>
 								<div class="col-md-6">
 									<input type="text" class="form-control" name="mark" autocomplete="off" value="">
@@ -427,6 +520,13 @@
 								<div class="col-md-6">
 									<textarea name="question" class="question_note"></textarea>
 									<span class="error"></span>
+								</div>
+							</div>
+							<div class="form-group">
+								<label class="col-md-3 control-label">Question Image</label>
+								<div class="col-md-6">
+									<input type="file" name="question_image" accept="image/jpeg,image/png,image/gif,image/webp">
+									<p class="text-muted" style="font-size:11px;margin-top:4px">Optional. JPG/PNG/GIF/WEBP, max 2MB.</p>
 								</div>
 							</div>
 							<div class="form-group">

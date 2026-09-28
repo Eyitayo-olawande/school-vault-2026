@@ -702,36 +702,61 @@ class Userrole extends User_Controller
 
     public function ajaxQuestions()
     {
-        $status = 0;
-        $totalQuestions = 0;
-        $message = "";
+        $status           = 0;
+        $totalQuestions   = 0;
+        $message          = '';
+        $remaining_seconds = 0;
         $this->load->model('onlineexam_model');
-        $examID = $this->input->post('exam_id');
-        $exam = $this->userrole_model->getExamDetails($examID);
+        $examID        = $this->input->post('exam_id');
+        $exam          = $this->userrole_model->getExamDetails($examID);
         $totalQuestions = $exam->questions_qty;
-        $studentAttempt = $this->onlineexam_model->getStudentAttempt($exam->id);
-        $examSubmitted = $this->onlineexam_model->getStudentSubmitted($exam->id);
+        $examSubmitted  = $this->onlineexam_model->getStudentSubmitted($exam->id);
+
         if (!empty($exam)) {
             $startTime = strtotime($exam->exam_start);
-            $endTime = strtotime($exam->exam_end);
-            $now = strtotime("now");
-            if (($startTime <= $now && $now <= $endTime) && (empty($examSubmitted)) && $exam->publish_status == 1) {
-                if ($exam->limits_participation > $studentAttempt) {
+            $endTime   = strtotime($exam->exam_end);
+            $now       = time();
+
+            // Parse exam duration (TIME stored as H:i:s) into seconds
+            list($dh, $dm, $ds) = explode(':', $exam->duration);
+            $durationSecs = (int)$dh * 3600 + (int)$dm * 60 + (int)$ds;
+
+            if (($startTime <= $now && $now <= $endTime) && empty($examSubmitted) && $exam->publish_status == 1) {
+                $activeAttempt  = $this->onlineexam_model->getActiveAttempt($exam->id);
+                $studentAttempt = $this->onlineexam_model->getStudentAttempt($exam->id);
+
+                if ($activeAttempt && !empty($activeAttempt->started_at)) {
+                    // Reconnect to existing attempt — do NOT increment count
+                    $elapsed          = $now - strtotime($activeAttempt->started_at);
+                    $totalSecs        = $durationSecs + (int)$activeAttempt->extra_minutes * 60;
+                    $remaining_seconds = max(0, $totalSecs - $elapsed);
+                    $status           = ($remaining_seconds > 0) ? 1 : 0;
+                    $message          = ($remaining_seconds <= 0) ? 'Time has expired. Your exam will be submitted.' : '';
+                } elseif ($exam->limits_participation > $studentAttempt) {
+                    // New attempt — record started_at now
                     $this->onlineexam_model->addStudentAttemts($exam->id);
-                    $message = "";
-                    $status = 1;
+                    $extraMinutes      = $this->onlineexam_model->getExtraMinutes($exam->id);
+                    $remaining_seconds = $durationSecs + $extraMinutes * 60;
+                    $status            = 1;
                 } else {
-                    $status = 0;
-                    $message = "You already reach max exam attempt.";
+                    $status  = 0;
+                    $message = 'You have already reached the maximum number of exam attempts.';
                 }
             } else {
-                $message = "Maybe the test has expired or something wrong.";
+                $message = 'The exam is not currently active or you have already submitted.';
             }
         }
-        $data['exam'] = $exam;
+
+        $data['exam']      = $exam;
         $data['questions'] = $this->onlineexam_model->getExamQuestions($exam->id, $exam->question_type);
-        $pag_content = $this->load->view('onlineexam/ajax_take', $data, true);
-        echo json_encode(array('status' => $status, 'total_questions' => $totalQuestions, 'message' => $message, 'page' => $pag_content));
+        $pag_content       = $this->load->view('onlineexam/ajax_take', $data, true);
+        echo json_encode([
+            'status'            => $status,
+            'total_questions'   => $totalQuestions,
+            'remaining_seconds' => $remaining_seconds,
+            'message'           => $message,
+            'page'              => $pag_content,
+        ]);
     }
 
     public function getStudent_result()
@@ -824,12 +849,83 @@ class Userrole extends User_Controller
                         );
                     }
                 }
+                // Remove any auto-saved answers before the final batch insert
+                $this->db->where(['student_id' => $studentID, 'online_exam_id' => $online_examID])->delete('online_exam_answer');
                 $this->db->insert_batch('online_exam_answer', $saveAnswer);
                 $this->db->insert('online_exam_submitted', ['student_id' => get_loggedin_user_id(), 'online_exam_id' => $online_examID, 'created_at' => date('Y-m-d H:i:s')]);
             }
             set_alert('success', translate('your_exam_has_been_successfully_submitted'));
             redirect(base_url('userrole/online_exam'));
         }
+    }
+
+    public function autosave_answer()
+    {
+        if (!is_student_loggedin()) {
+            echo json_encode(['status' => 0]);
+            return;
+        }
+        $examID     = (int)$this->input->post('exam_id');
+        $questionID = (int)$this->input->post('question_id');
+        $answer     = $this->input->post('answer');
+        $studentID  = get_loggedin_user_id();
+
+        $this->load->model('onlineexam_model');
+        $exam = $this->userrole_model->getExamDetails($examID);
+        if (empty($exam)) { echo json_encode(['status' => 0]); return; }
+
+        $now = time();
+        if ($now < strtotime($exam->exam_start) || $now > strtotime($exam->exam_end)) {
+            echo json_encode(['status' => 0]); return;
+        }
+        $submitted = $this->onlineexam_model->getStudentSubmitted($examID);
+        if (!empty($submitted)) { echo json_encode(['status' => 0]); return; }
+
+        $existing = $this->db->where(['student_id' => $studentID, 'online_exam_id' => $examID, 'question_id' => $questionID])
+                             ->get('online_exam_answer')->row();
+        if ($existing) {
+            $this->db->where(['student_id' => $studentID, 'online_exam_id' => $examID, 'question_id' => $questionID])
+                     ->update('online_exam_answer', ['answer' => $answer, 'created_at' => date('Y-m-d H:i:s')]);
+        } else {
+            $this->db->insert('online_exam_answer', [
+                'student_id'     => $studentID,
+                'online_exam_id' => $examID,
+                'question_id'    => $questionID,
+                'answer'         => $answer,
+                'created_at'     => date('Y-m-d H:i:s'),
+            ]);
+        }
+        echo json_encode(['status' => 1, 'ts' => date('H:i:s')]);
+    }
+
+    public function logViolation()
+    {
+        if (!is_student_loggedin()) { echo json_encode(['status' => 0]); return; }
+        $examID    = (int)$this->input->post('exam_id');
+        $type      = $this->security->xss_clean($this->input->post('type'));
+        $count     = (int)$this->input->post('count');
+        $studentID = get_loggedin_user_id();
+        if (!$examID) { echo json_encode(['status' => 0]); return; }
+
+        $existing = $this->db->where(['exam_id' => $examID, 'student_id' => $studentID])
+                             ->get('online_exam_violations')->row_array();
+        if ($existing) {
+            $this->db->where(['exam_id' => $examID, 'student_id' => $studentID])
+                     ->update('online_exam_violations', [
+                         'violation_count' => $count,
+                         'last_type'       => $type,
+                         'updated_at'      => date('Y-m-d H:i:s'),
+                     ]);
+        } else {
+            $this->db->insert('online_exam_violations', [
+                'exam_id'         => $examID,
+                'student_id'      => $studentID,
+                'violation_count' => $count,
+                'last_type'       => $type,
+                'updated_at'      => date('Y-m-d H:i:s'),
+            ]);
+        }
+        echo json_encode(['status' => 1]);
     }
 
     public function offline_payments()
