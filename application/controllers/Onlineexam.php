@@ -263,6 +263,7 @@ class Onlineexam extends Admin_Controller
             access_denied();
         }
         $this->data['branch_id'] = $this->application_model->get_branch_id();
+        $this->data['sessions']  = $this->db->select('id, school_year')->order_by('id', 'desc')->get('schoolyear')->result_array();
         $this->data['title'] = translate('question');
         $this->data['sub_page'] = 'onlineexam/question';
         $this->data['main_menu'] = 'onlineexam';
@@ -387,6 +388,49 @@ class Onlineexam extends Admin_Controller
                 }
             }
         }
+    }
+
+    public function question_bulk_delete()
+    {
+        if (!get_permission('question_bank', 'is_delete')) {
+            ajax_access_denied();
+        }
+        $ids = $this->input->post('ids');
+        if (empty($ids) || !is_array($ids)) {
+            echo json_encode(['status' => 'fail', 'message' => 'No questions selected.']);
+            return;
+        }
+        $ids = array_filter(array_map('intval', $ids));
+        if (empty($ids)) {
+            echo json_encode(['status' => 'fail', 'message' => 'Invalid selection.']);
+            return;
+        }
+
+        // Verify ownership before deleting
+        $q = $this->db->select('id, image')->where_in('id', $ids);
+        if (!is_superadmin_loggedin()) {
+            $this->db->where('branch_id', get_loggedin_branch_id());
+        }
+        $rows = $this->db->get('questions')->result();
+
+        if (empty($rows)) {
+            echo json_encode(['status' => 'fail', 'message' => 'No matching questions found.']);
+            return;
+        }
+
+        $verifiedIds = array_map(function($r) { return $r->id; }, $rows);
+
+        $this->db->where_in('question_id', $verifiedIds)->delete('questions_manage');
+        $this->db->where_in('id', $verifiedIds)->delete('questions');
+        $deleted = $this->db->affected_rows();
+
+        foreach ($rows as $q) {
+            if (!empty($q->image) && file_exists(FCPATH . $q->image)) {
+                @unlink(FCPATH . $q->image);
+            }
+        }
+
+        echo json_encode(['status' => 'success', 'deleted' => $deleted]);
     }
 
     public function manage_question($examid = '')
@@ -1052,6 +1096,7 @@ class Onlineexam extends Admin_Controller
                                 'section_id' => $sectionID,
                                 'subject_id' => $subjectID,
                                 'branch_id' => $branchID,
+                                'session_id' => get_session_id(),
                                 'type' => $questionType,
                                 'level' => $questionLevel,
                                 'group_id' => trim($column['1']),
@@ -1240,6 +1285,7 @@ class Onlineexam extends Admin_Controller
                 'section_id' => $sectionID,
                 'subject_id' => $subjectID,
                 'branch_id'  => $branchID,
+                'session_id' => get_session_id(),
                 'type'       => $type,
                 'level'      => $level,
                 'group_id'   => !empty($f['GROUP']) ? (int)$f['GROUP'] : 0,

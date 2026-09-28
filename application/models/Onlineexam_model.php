@@ -265,6 +265,7 @@ class Onlineexam_model extends MY_Model
             'mark' => $this->input->post('mark'),
             'term' => $this->input->post('term') ?: null,
             'ca_type' => $this->input->post('ca_type') ?: 'GENERAL',
+            'session_id' => get_session_id(),
         );
 
         if (!empty($classID)) {
@@ -512,8 +513,12 @@ class Onlineexam_model extends MY_Model
         $columnSortOrder = empty($postData['order'][0]['dir']) ? 'asc' : $postData['order'][0]['dir']; // asc or desc
         $column_order = array('`questions`.`id`');
 
-        $filterTerm   = isset($postData['term'])    ? trim($postData['term'])    : '';
-        $filterCaType = isset($postData['ca_type']) ? trim($postData['ca_type']) : '';
+        $filterSession = isset($postData['session_id'])  ? intval($postData['session_id'])  : 0;
+        $filterClass   = isset($postData['class_id'])   ? intval($postData['class_id'])   : 0;
+        $filterSubject = isset($postData['subject_id'])  ? intval($postData['subject_id'])  : 0;
+        $filterLevel   = isset($postData['level'])       ? intval($postData['level'])       : 0;
+        $filterTerm    = isset($postData['term'])        ? trim($postData['term'])          : '';
+        $filterCaType  = isset($postData['ca_type'])     ? trim($postData['ca_type'])       : '';
 
         $search_arr = array();
         $searchQuery = "";
@@ -528,6 +533,18 @@ class Onlineexam_model extends MY_Model
             $column_order[] = '`questions`.`branch_id`';
         }
 
+        if ($filterSession > 0) {
+            $search_arr[] = " `questions`.`session_id` = $filterSession ";
+        }
+        if ($filterClass > 0) {
+            $search_arr[] = " `questions`.`class_id` = $filterClass ";
+        }
+        if ($filterSubject > 0) {
+            $search_arr[] = " `questions`.`subject_id` = $filterSubject ";
+        }
+        if ($filterLevel > 0) {
+            $search_arr[] = " `questions`.`level` = $filterLevel ";
+        }
         if ($filterTerm !== '') {
             $search_arr[] = " `questions`.`term` = '" . $this->db->escape_str($filterTerm) . "' ";
         }
@@ -572,7 +589,10 @@ class Onlineexam_model extends MY_Model
         if (!empty($searchQuery)) {
             $sql .= " WHERE " . $searchQuery;
         }
-        $sql .= " ORDER BY " . $column_order[$columnIndex] . " $columnSortOrder LIMIT $start, $rowperpage";
+        $sql .= " ORDER BY " . $column_order[$columnIndex] . " $columnSortOrder";
+        if ($rowperpage != -1) {
+            $sql .= " LIMIT $start, $rowperpage";
+        }
         $records = $this->db->query($sql)->result();
 
         $data = array();
@@ -586,6 +606,7 @@ class Onlineexam_model extends MY_Model
             $action .= '<a href="' . base_url('onlineexam/question_edit/' . $record->id) . '" class="btn btn-circle btn-default icon" data-toggle="tooltip" data-original-title="' . translate('edit') . '"><i class="fas fa-pen-nib"></i></a>';
             $action .= btn_delete('onlineexam/question_delete/' . $record->id);
 
+            $row[] = '<input type="checkbox" class="q-chk" value="' . $record->id . '">';
             $row[] = $count++;
             if (is_superadmin_loggedin()) {
                 $row[] = $record->name;

@@ -212,6 +212,25 @@
 </div>
 
 <script type="text/javascript">
+function getDocxClassByBranch(branchID) {
+	if (!branchID) return;
+	$.ajax({
+		url: base_url + 'ajax/getClassByBranch',
+		type: 'POST',
+		data: { branch_id: branchID },
+		success: function(data) {
+			$('#docx_class_id').html(data);
+			if ($.fn.select2) { $('#docx_class_id').select2({ width: '100%' }); }
+		}
+	});
+	$('#docx_section_id').html('<option value=""><?=translate('select')?></option>');
+	$('#docx_subject_id').html('<option value=""><?=translate('select_class_first')?></option>');
+	if ($.fn.select2) {
+		$('#docx_section_id').select2({ width: '100%' });
+		$('#docx_subject_id').select2({ width: '100%' });
+	}
+}
+
 function getDocxSectionByClass(classID) {
 	if (!classID) return;
 	$.ajax({
