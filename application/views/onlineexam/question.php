@@ -32,7 +32,13 @@
 						<div class="form-group mb-xs">
 							<label class="control-label"><?=translate('class')?></label>
 							<?php
-								$classFilterOpts = array('' => '— All Classes —') + $this->app_lib->getClass($branch_id);
+								if (is_superadmin_loggedin()) {
+									$allClasses = $this->db->order_by('name', 'asc')->get('class')->result_array();
+									$classFilterOpts = array('' => '— All Classes —');
+									foreach ($allClasses as $_c) { $classFilterOpts[$_c['id']] = $_c['name']; }
+								} else {
+									$classFilterOpts = array('' => '— All Classes —') + $this->app_lib->getClass($branch_id);
+								}
 								echo form_dropdown('filter_class', $classFilterOpts, '', "id='filter_class' class='form-control input-sm'");
 							?>
 						</div>

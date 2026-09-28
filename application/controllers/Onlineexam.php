@@ -1026,6 +1026,9 @@ class Onlineexam extends Admin_Controller
                 ajax_access_denied();
             }
             $branchID = $this->application_model->get_branch_id();
+            if (is_superadmin_loggedin() && $this->input->post('branch_id')) {
+                $branchID = (int)$this->input->post('branch_id');
+            }
             // form validation rules
             if (is_superadmin_loggedin() == true) {
                 $this->form_validation->set_rules('branch_id', 'Branch', 'trim|required');
@@ -1160,7 +1163,10 @@ class Onlineexam extends Admin_Controller
         if (!$_POST) return;
         if (!get_permission('question_bank', 'is_add')) { ajax_access_denied(); }
 
-        $branchID  = $this->application_model->get_branch_id();
+        $branchID = $this->application_model->get_branch_id();
+        if (is_superadmin_loggedin() && $this->input->post('docx_branch_id')) {
+            $branchID = (int)$this->input->post('docx_branch_id');
+        }
         $classID   = (int)$this->input->post('class_id');
         $sectionID = (int)$this->input->post('section_id');
         $subjectID = (int)$this->input->post('subject_id');
