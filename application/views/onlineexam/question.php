@@ -36,7 +36,7 @@
 							<label class="control-label"><?=translate('class')?></label>
 							<?php
 								if (is_superadmin_loggedin()) {
-									$allClasses = $this->db->select('MIN(id) as id, name')->group_by('name')->order_by('LENGTH(name), name', '', false)->get('class')->result_array();
+									$allClasses = $this->db->select('MIN(id) as id, name')->group_by('name')->order_by("CASE WHEN UPPER(name) LIKE 'PRE%' THEN 1 WHEN UPPER(name) LIKE 'REC%' THEN 2 WHEN UPPER(name) LIKE 'NUR%' THEN 3 ELSE 4 END, LENGTH(name), name", '', false)->get('class')->result_array();
 									$classFilterOpts = array('' => '— All Classes —');
 									foreach ($allClasses as $_c) { $classFilterOpts[$_c['id']] = $_c['name']; }
 								} else {

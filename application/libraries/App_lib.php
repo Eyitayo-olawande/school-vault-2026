@@ -200,7 +200,7 @@ class App_lib
                 }
             } else {
                 $this->CI->db->where('branch_id', $branch_id);
-                $this->CI->db->order_by('LENGTH(name), name', '', false);
+                $this->CI->db->order_by("CASE WHEN UPPER(name) LIKE 'PRE%' THEN 1 WHEN UPPER(name) LIKE 'REC%' THEN 2 WHEN UPPER(name) LIKE 'NUR%' THEN 3 ELSE 4 END, LENGTH(name), name", '', false);
                 $result = $this->CI->db->get('class')->result_array();
             }
             $array = array('' => translate('select'));
