@@ -110,7 +110,7 @@
 							<th><?=translate('type')?></th>
 							<th><?=translate('level')?></th>
 							<th>Term</th>
-							<th>CA Type</th>
+							<th>Exam Type</th>
 							<th><?=translate('action')?></th>
 						</tr>
 					</thead>

@@ -187,7 +187,7 @@
 							<th><?=translate('type')?></th>
 							<th><?=translate('level')?></th>
 							<th>Term</th>
-							<th>CA Type</th>
+							<th>Exam Type</th>
 							<th><?=translate('marks')?></th>
 						<?php if ($exam['neg_mark'] == 1) {  ?>
 							<th><?=translate('negative_marks')?></th>
