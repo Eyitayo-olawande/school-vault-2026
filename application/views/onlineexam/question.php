@@ -12,6 +12,9 @@
 					<a href="<?=base_url('onlineexam/question_import')?>" class="btn btn-default btn-circle">
 						<i class="fas fa-plus"></i> <?=translate('question') . " " . translate('import')?>
 					</a>
+					<a href="<?=base_url('examtype')?>" class="btn btn-default btn-circle">
+						<i class="fas fa-tags"></i> Manage Exam Types
+					</a>
 				</div>
 			<?php } ?>
 			</header>
@@ -33,7 +36,7 @@
 							<label class="control-label"><?=translate('class')?></label>
 							<?php
 								if (is_superadmin_loggedin()) {
-									$allClasses = $this->db->order_by('name', 'asc')->get('class')->result_array();
+									$allClasses = $this->db->select('MIN(id) as id, name')->group_by('name')->order_by('LENGTH(name), name', '', false)->get('class')->result_array();
 									$classFilterOpts = array('' => '— All Classes —');
 									foreach ($allClasses as $_c) { $classFilterOpts[$_c['id']] = $_c['name']; }
 								} else {
@@ -75,13 +78,12 @@
 					</div>
 					<div class="col-md-2">
 						<div class="form-group mb-xs">
-							<label class="control-label">CA Type</label>
+							<label class="control-label">Exam Type</label>
 							<select id="filter_ca_type" class="form-control input-sm">
 								<option value="">— All Types —</option>
-								<option value="GENERAL">General</option>
-								<option value="CA1">CA 1</option>
-								<option value="CA2">CA 2</option>
-								<option value="EXAM">Exam</option>
+								<?php foreach ($exam_types as $val => $label): if($val==='') continue; ?>
+								<option value="<?=htmlspecialchars($val)?>"><?=htmlspecialchars($label)?></option>
+								<?php endforeach; ?>
 							</select>
 						</div>
 					</div>

@@ -337,6 +337,17 @@ class Onlineexam_model extends MY_Model
         return $arrayLevel;
     }
 
+    public function getExamTypes($branch_id = '')
+    {
+        $array = array('' => '— Select —');
+        if (empty($branch_id)) return $array;
+        $rows = $this->db->where('branch_id', $branch_id)->order_by('id', 'asc')->get('exam_type')->result();
+        foreach ($rows as $row) {
+            $array[$row->name] = $row->name;
+        }
+        return $array;
+    }
+
     public function question_group($branch_id = '')
     {
         if (empty($branch_id)) {

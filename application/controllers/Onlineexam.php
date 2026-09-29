@@ -262,8 +262,10 @@ class Onlineexam extends Admin_Controller
         if (!get_permission('question_bank', 'is_view')) {
             access_denied();
         }
-        $this->data['branch_id'] = $this->application_model->get_branch_id();
-        $this->data['sessions']  = $this->db->select('id, school_year')->order_by('id', 'desc')->get('schoolyear')->result_array();
+        $branchID = $this->application_model->get_branch_id();
+        $this->data['branch_id']  = $branchID;
+        $this->data['sessions']   = $this->db->select('id, school_year')->order_by('id', 'desc')->get('schoolyear')->result_array();
+        $this->data['exam_types'] = $this->onlineexam_model->getExamTypes($branchID);
         $this->data['title'] = translate('question');
         $this->data['sub_page'] = 'onlineexam/question';
         $this->data['main_menu'] = 'onlineexam';
@@ -283,7 +285,9 @@ class Onlineexam extends Admin_Controller
         if (!get_permission('question_bank', 'is_add')) {
             access_denied();
         }
-        $this->data['branch_id'] = $this->application_model->get_branch_id();
+        $branchID = $this->application_model->get_branch_id();
+        $this->data['branch_id']    = $branchID;
+        $this->data['exam_types']   = $this->onlineexam_model->getExamTypes($branchID);
         $this->data['title'] = translate('question');
         $this->data['sub_page'] = 'onlineexam/question_add';
         $this->data['main_menu'] = 'onlineexam';
@@ -295,7 +299,9 @@ class Onlineexam extends Admin_Controller
         if (!get_permission('question_bank', 'is_edit')) {
             access_denied();
         }
-        $this->data['branch_id'] = $this->application_model->get_branch_id();
+        $branchID = $this->application_model->get_branch_id();
+        $this->data['branch_id']    = $branchID;
+        $this->data['exam_types']   = $this->onlineexam_model->getExamTypes($branchID);
         $this->data['questions'] = $this->app_lib->getTable('questions', array('t.id' => $id), true);
         $this->data['title'] = translate('question_edit');
         $this->data['sub_page'] = 'onlineexam/question_edit';
@@ -444,7 +450,8 @@ class Onlineexam extends Admin_Controller
         $this->data['sectionID'] = $this->input->post('section_id');
         $this->data['subjectID'] = $this->input->post('subject_id');
         $exam = $this->onlineexam_model->get('online_exam', array('id' => $examid), true);
-        $this->data['exam'] = $exam;
+        $this->data['exam']       = $exam;
+        $this->data['exam_types'] = $this->onlineexam_model->getExamTypes($exam['branch_id'] ?? $this->application_model->get_branch_id());
         $this->data['title'] = translate('manage') . " " . translate('question');
         $this->data['sub_page'] = 'onlineexam/manage_question';
         $this->data['main_menu'] = 'onlineexam';

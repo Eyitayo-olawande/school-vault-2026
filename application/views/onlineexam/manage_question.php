@@ -102,13 +102,12 @@
 				</div>
 				<div class="col-md-4">
 					<div class="form-group">
-						<label class="control-label">CA Type</label>
+						<label class="control-label">Exam Type</label>
 						<select id="questionCaType" class="form-control" data-plugin-selectTwo data-width="100%" data-minimum-results-for-search="Infinity">
 							<option value="">All Types</option>
-							<option value="GENERAL">General</option>
-							<option value="CA1">CA 1</option>
-							<option value="CA2">CA 2</option>
-							<option value="EXAM">Exam</option>
+							<?php foreach ($exam_types as $val => $label): if($val==='') continue; ?>
+							<option value="<?=htmlspecialchars($val)?>"><?=htmlspecialchars($label)?></option>
+							<?php endforeach; ?>
 						</select>
 					</div>
 				</div>

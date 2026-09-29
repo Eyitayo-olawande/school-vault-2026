@@ -154,10 +154,10 @@
 								</div>
 							</div>
 							<div class="form-group">
-								<label class="col-md-3 control-label">CA Type</label>
+								<label class="col-md-3 control-label">Exam Type</label>
 								<div class="col-md-6">
 									<?php
-										$arrayCaType = ['GENERAL' => 'General', 'CA1' => 'CA 1', 'CA2' => 'CA 2', 'EXAM' => 'Exam'];
+										$arrayCaType = $exam_types;
 										echo form_dropdown("ca_type", $arrayCaType, set_value('ca_type', 'GENERAL'), "class='form-control' data-plugin-selectTwo data-width='100%' data-minimum-results-for-search='Infinity'");
 									?>
 								</div>
@@ -282,10 +282,10 @@
 								</div>
 							</div>
 							<div class="form-group">
-								<label class="col-md-3 control-label">CA Type</label>
+								<label class="col-md-3 control-label">Exam Type</label>
 								<div class="col-md-6">
 									<?php
-										$arrayCaType = ['GENERAL' => 'General', 'CA1' => 'CA 1', 'CA2' => 'CA 2', 'EXAM' => 'Exam'];
+										$arrayCaType = $exam_types;
 										echo form_dropdown("ca_type", $arrayCaType, set_value('ca_type', 'GENERAL'), "class='form-control' data-plugin-selectTwo data-width='100%' data-minimum-results-for-search='Infinity'");
 									?>
 								</div>
@@ -408,10 +408,10 @@
 								</div>
 							</div>
 							<div class="form-group">
-								<label class="col-md-3 control-label">CA Type</label>
+								<label class="col-md-3 control-label">Exam Type</label>
 								<div class="col-md-6">
 									<?php
-										$arrayCaType = ['GENERAL' => 'General', 'CA1' => 'CA 1', 'CA2' => 'CA 2', 'EXAM' => 'Exam'];
+										$arrayCaType = $exam_types;
 										echo form_dropdown("ca_type", $arrayCaType, set_value('ca_type', 'GENERAL'), "class='form-control' data-plugin-selectTwo data-width='100%' data-minimum-results-for-search='Infinity'");
 									?>
 								</div>
@@ -500,10 +500,10 @@
 								</div>
 							</div>
 							<div class="form-group">
-								<label class="col-md-3 control-label">CA Type</label>
+								<label class="col-md-3 control-label">Exam Type</label>
 								<div class="col-md-6">
 									<?php
-										$arrayCaType = ['GENERAL' => 'General', 'CA1' => 'CA 1', 'CA2' => 'CA 2', 'EXAM' => 'Exam'];
+										$arrayCaType = $exam_types;
 										echo form_dropdown("ca_type", $arrayCaType, set_value('ca_type', 'GENERAL'), "class='form-control' data-plugin-selectTwo data-width='100%' data-minimum-results-for-search='Infinity'");
 									?>
 								</div>
