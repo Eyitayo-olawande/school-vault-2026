@@ -1083,17 +1083,6 @@
                                             aria-hidden="true"></i><?=translate('exam_result')?></span>
                                 </a>
                             </li>
-                            <?php } if(get_permission('online_exam', 'is_view')) { ?>
-                            <li class="<?php if ($sub_page == 'onlineexam/live_monitor_select' || $sub_page == 'onlineexam/live_monitor') echo 'nav-active';?>">
-                                <a href="<?=base_url('onlineexam/liveMonitorSelect')?>">
-                                    <span><i class="fas fa-caret-right" aria-hidden="true"></i>Live Monitor</span>
-                                </a>
-                            </li>
-                            <li class="<?php if ($sub_page == 'onlineexam/sync_keys' || $sub_page == 'onlineexam/sync_status') echo 'nav-active';?>">
-                                <a href="<?=base_url('onlineexam/syncKeys')?>">
-                                    <span><i class="fas fa-caret-right" aria-hidden="true"></i>LAN Sync Keys</span>
-                                </a>
-                            </li>
                             <?php } ?>
                         </ul>
                     </li>
