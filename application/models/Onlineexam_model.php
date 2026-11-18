@@ -734,7 +734,7 @@ class Onlineexam_model extends MY_Model
             se.name AS section_name,
             IFNULL(oea.count, 0) AS attempt_count,
             IFNULL(oea.extra_minutes, 0) AS extra_minutes,
-            oes.id AS submitted_id
+            MAX(oes.id) AS submitted_id
         ');
         $this->db->from('enroll e');
         $this->db->join('student s', 's.id = e.student_id');
@@ -748,6 +748,7 @@ class Onlineexam_model extends MY_Model
             $this->db->where_in('e.section_id', $sectionIDs);
         }
         $this->db->where('e.session_id', get_session_id());
+        $this->db->group_by('s.id');
         $this->db->order_by('se.name ASC, s.register_no ASC');
         return $this->db->get()->result_array();
     }
@@ -758,7 +759,7 @@ class Onlineexam_model extends MY_Model
         $row = $this->db->where(['student_id' => $studentID, 'online_exam_id' => $examID])->get('online_exam_attempts')->row();
         if ($row) {
             $newCount = max(0, $row->count - 1);
-            $this->db->where('id', $row->id)->update('online_exam_attempts', ['count' => $newCount, 'extra_minutes' => (int)$extraMinutes]);
+            $this->db->where('id', $row->id)->update('online_exam_attempts', ['count' => $newCount, 'extra_minutes' => (int)$extraMinutes, 'started_at' => NULL]);
         } else {
             $this->db->insert('online_exam_attempts', ['student_id' => $studentID, 'online_exam_id' => $examID, 'count' => 0, 'extra_minutes' => (int)$extraMinutes]);
         }

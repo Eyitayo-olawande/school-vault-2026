@@ -177,8 +177,12 @@ class Userrole_model extends MY_Model
         }
 
         $userID = get_loggedin_user_id();
-        $enroll = $this->db->where(array('student_id' => $userID, 'session_id' => $sessionID))->get('enroll')->row();
-   
+        $enroll = $this->db->where('student_id', $userID)->get('enroll')->row();
+        if (empty($enroll)) {
+            echo json_encode(array('draw' => (int)$draw, 'recordsTotal' => 0, 'recordsFiltered' => 0, 'data' => array()));
+            return;
+        }
+
         $branch_id = $this->db->escape(get_loggedin_branch_id());
         $search_arr[] = " `online_exam`.`branch_id` = $branch_id AND `online_exam`.`class_id` = " . $this->db->escape($enroll->class_id);
 
