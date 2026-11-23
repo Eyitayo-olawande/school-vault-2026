@@ -698,21 +698,12 @@ class Onlineexam_model extends MY_Model
 
     public function addStudentAttemts($onlineexamID)
     {
-        $now   = date('Y-m-d H:i:s');
-        $query = $this->db->where(array('student_id' => get_loggedin_user_id(), 'online_exam_id' => $onlineexamID))->get('online_exam_attempts');
-        if ($query->num_rows() > 0) {
-            $this->db->set('count', 'count+1', false);
-            $this->db->set('started_at', $now);
-            $this->db->where('id', $query->row()->id);
-            $this->db->update('online_exam_attempts');
-        } else {
-            $this->db->insert('online_exam_attempts', [
-                'student_id'    => get_loggedin_user_id(),
-                'online_exam_id'=> $onlineexamID,
-                'count'         => 1,
-                'started_at'    => $now,
-            ]);
-        }
+        $this->db->query(
+            "INSERT INTO `online_exam_attempts` (`student_id`, `online_exam_id`, `count`, `started_at`)
+             VALUES (?, ?, 1, ?)
+             ON DUPLICATE KEY UPDATE `count` = `count` + 1, `started_at` = VALUES(`started_at`)",
+            [get_loggedin_user_id(), $onlineexamID, date('Y-m-d H:i:s')]
+        );
     }
 
     public function getActiveAttempt($onlineexamID)

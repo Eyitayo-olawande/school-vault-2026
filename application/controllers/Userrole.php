@@ -833,6 +833,7 @@ class Userrole extends User_Controller
                 return;
             }
 
+            $this->db->trans_start();
             $variable = $this->input->post('answer');
             if (!empty($variable)) {
                 $saveAnswer = array();
@@ -876,10 +877,17 @@ class Userrole extends User_Controller
                 }
                 // Remove any auto-saved answers before the final batch insert
                 $this->db->where(['student_id' => $studentID, 'online_exam_id' => $online_examID])->delete('online_exam_answer');
-                $this->db->insert_batch('online_exam_answer', $saveAnswer);
+                if (!empty($saveAnswer)) {
+                    $this->db->insert_batch('online_exam_answer', $saveAnswer);
+                }
             }
             $this->db->insert('online_exam_submitted', ['student_id' => $studentID, 'online_exam_id' => $online_examID, 'created_at' => date('Y-m-d H:i:s')]);
-            set_alert('success', translate('your_exam_has_been_successfully_submitted'));
+            $this->db->trans_complete();
+            if ($this->db->trans_status() === false) {
+                set_alert('error', 'Submission failed. Please try again.');
+            } else {
+                set_alert('success', translate('your_exam_has_been_successfully_submitted'));
+            }
             redirect(base_url('userrole/online_exam'));
         }
     }
@@ -906,20 +914,12 @@ class Userrole extends User_Controller
         $submitted = $this->onlineexam_model->getStudentSubmitted($examID);
         if (!empty($submitted)) { echo json_encode(['status' => 0]); return; }
 
-        $existing = $this->db->where(['student_id' => $studentID, 'online_exam_id' => $examID, 'question_id' => $questionID])
-                             ->get('online_exam_answer')->row();
-        if ($existing) {
-            $this->db->where(['student_id' => $studentID, 'online_exam_id' => $examID, 'question_id' => $questionID])
-                     ->update('online_exam_answer', ['answer' => $answer, 'created_at' => date('Y-m-d H:i:s')]);
-        } else {
-            $this->db->insert('online_exam_answer', [
-                'student_id'     => $studentID,
-                'online_exam_id' => $examID,
-                'question_id'    => $questionID,
-                'answer'         => $answer,
-                'created_at'     => date('Y-m-d H:i:s'),
-            ]);
-        }
+        $this->db->query(
+            "INSERT INTO `online_exam_answer` (`student_id`, `online_exam_id`, `question_id`, `answer`, `created_at`)
+             VALUES (?, ?, ?, ?, ?)
+             ON DUPLICATE KEY UPDATE `answer` = VALUES(`answer`), `created_at` = VALUES(`created_at`)",
+            [$studentID, $examID, $questionID, $answer, date('Y-m-d H:i:s')]
+        );
         echo json_encode(['status' => 1, 'ts' => date('H:i:s')]);
     }
 
