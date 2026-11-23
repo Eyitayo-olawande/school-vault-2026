@@ -173,7 +173,8 @@ class Userrole_model extends MY_Model
         $search_arr = array();
         $searchQuery = "";
         if($searchValue != ''){
-            $search_arr[] = " (`online_exam`.`title` like '%".$searchValue."%' OR `online_exam`.`exam_start` like '%".$searchValue."%' OR `online_exam`.`exam_end` like '%".$searchValue."%') ";
+            $safeSearch = $this->db->escape_like_str($searchValue);
+            $search_arr[] = " (`online_exam`.`title` like '%".$safeSearch."%' OR `online_exam`.`exam_start` like '%".$safeSearch."%' OR `online_exam`.`exam_end` like '%".$safeSearch."%') ";
         }
 
         $userID = get_loggedin_user_id();
@@ -314,6 +315,9 @@ class Userrole_model extends MY_Model
         $studentID = $this->db->escape(get_loggedin_user_id());
         $sql = "SELECT `online_exam`.*, `class`.`name` as `class_name`,(SELECT COUNT(`id`) FROM `questions_manage` WHERE `questions_manage`.`onlineexam_id`=`online_exam`.`id`) as `questions_qty`,(SELECT COUNT(`id`) FROM `online_exam_payment` WHERE `online_exam_payment`.`exam_id`=`online_exam`.`id` AND `online_exam_payment`.`student_id`=$studentID) as `payment_status`, `branch`.`name` as `branchname` FROM `online_exam` INNER JOIN `branch` ON `branch`.`id` = `online_exam`.`branch_id` LEFT JOIN `class` ON `class`.`id` = `online_exam`.`class_id` WHERE `online_exam`.`session_id` = $sessionID AND `online_exam`.`publish_status` = '1' AND `online_exam`.`id` = $onlineexamID AND `online_exam`.`branch_id` = $branchID AND `online_exam`.`class_id` = $classID";
         $records = $this->db->query($sql)->row();
+        if (empty($records)) {
+            return [];
+        }
         $sectionList = json_decode($records->section_id, true);
         if (in_array($sectionID, $sectionList)) {
             return $records;
