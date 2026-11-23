@@ -641,16 +641,20 @@ class Onlineexam_model extends MY_Model
 
     public function getExamQuestions($onlineexamID = null, $random_type = 0)
     {
-        $this->db->select('questions_manage.*,questions.id as qus_id,questions.*')->from('questions_manage');
-        $this->db->join('questions', 'questions.id = questions_manage.question_id');
-        $this->db->where('questions_manage.onlineexam_id', $onlineexamID);
-        if ($random_type == 1) {
-            $this->db->order_by('rand()');
-        } else {
-            $this->db->order_by('questions_manage.id', 'DESC');
-        }
-        $query = $this->db->get();
-        return $query->result();
+        $studentID = $this->db->escape(get_loggedin_user_id());
+        $examID    = $this->db->escape($onlineexamID);
+        $orderBy   = ($random_type == 1) ? 'rand()' : '`questions_manage`.`id` DESC';
+        $sql = "SELECT `questions_manage`.*, `questions`.`id` as `qus_id`, `questions`.*,
+                       `online_exam_answer`.`answer` as `sb_ans`
+                FROM `questions_manage`
+                INNER JOIN `questions` ON `questions`.`id` = `questions_manage`.`question_id`
+                LEFT JOIN `online_exam_answer`
+                    ON `online_exam_answer`.`online_exam_id` = `questions_manage`.`onlineexam_id`
+                    AND `online_exam_answer`.`question_id` = `questions`.`id`
+                    AND `online_exam_answer`.`student_id` = $studentID
+                WHERE `questions_manage`.`onlineexam_id` = $examID
+                ORDER BY $orderBy";
+        return $this->db->query($sql)->result();
     }
 
     public function getExamResults($onlineexamID = null, $studentID = 0)
