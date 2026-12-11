@@ -182,22 +182,30 @@ class Fees_model extends MY_Model
         $actualEnrollID = $enrollRow ? $enrollRow->id : 0;
 
         // calculation total transport fee
-        $this->db->select("IFNULL(SUM(transport_stoppage_point.route_fare), 0) as amount");
-        $this->db->from('transport_fee_details');
-        $this->db->join('transport_stoppage_point', 'transport_stoppage_point.id = transport_fee_details.stoppage_point_id', 'inner');
-        $this->db->where('transport_fee_details.enroll_id', $actualEnrollID);
-        $trans_amount = $this->db->get()->row()->amount;
+        $trans_amount = 0;
+        $has_transport = $this->db->table_exists('transport_fee_details') && $this->db->table_exists('transport_stoppage_point');
+        if ($has_transport) {
+            $this->db->select("IFNULL(SUM(transport_stoppage_point.route_fare), 0) as amount");
+            $this->db->from('transport_fee_details');
+            $this->db->join('transport_stoppage_point', 'transport_stoppage_point.id = transport_fee_details.stoppage_point_id', 'inner');
+            $this->db->where('transport_fee_details.enroll_id', $actualEnrollID);
+            $trans_amount = $this->db->get()->row()->amount;
+        }
 
         // calculation payment history
         $this->db->select("IFNULL(SUM(fee_payment_history.amount), 0) as amount, IFNULL(SUM(fee_payment_history.discount), 0) as discount, IFNULL(SUM(fee_payment_history.fine), 0) as fine");
         $this->db->from("fee_payment_history");
         $this->db->join("fee_allocation", "fee_allocation.id = fee_payment_history.allocation_id", "left");
-        $this->db->join("transport_fee_details", "transport_fee_details.id = fee_payment_history.transport_fee_details_id", "left");
+        if ($has_transport) {
+            $this->db->join("transport_fee_details", "transport_fee_details.id = fee_payment_history.transport_fee_details_id", "left");
+        }
         $this->db->where("fee_allocation.student_id", $enrollID);
         $this->db->where("fee_allocation.session_id", $sessionID);
-        $this->db->or_group_start();
-        $this->db->where("transport_fee_details.enroll_id", $actualEnrollID);
-        $this->db->group_end();
+        if ($has_transport) {
+            $this->db->or_group_start();
+            $this->db->where("transport_fee_details.enroll_id", $actualEnrollID);
+            $this->db->group_end();
+        }
         $paid = $this->db->get()->row_array();
 
         if (($paid['amount'] + $paid['discount']) == 0) {
@@ -294,18 +302,49 @@ class Fees_model extends MY_Model
                 ORDER BY fa.session_id DESC, fa.group_id ASC, ft.id ASC";
 
         $rows = array();
+        $latestSession = null;
         foreach ($this->db->query($sql)->result_array() as $value) {
             if ($value['system'] == 1) {
                 $value['amount'] = $value['prev_due'];
             }
+            if ($latestSession === null || (int) $value['session_id'] > $latestSession) {
+                $latestSession = (int) $value['session_id'];
+            }
             $rows[] = $value;
+        }
+
+        // Flag which rows belong to the student's most recent session. Totals must count
+        // those only, or the same debt is added twice: an unpaid fee left behind in the
+        // old session is restated in the new one as "Prev Balance: <that fee>", and the
+        // older manual promotions copied whole allocations forward the same way. Earlier
+        // sessions stay in the list as history but are superseded, not owed again.
+        // Names of the source groups that a later "Prev Balance: <name>" restates.
+        // carryForwardDue() builds that name by prefixing the source group's own name,
+        // so the link is exact rather than inferred.
+        $carried = array();
+        foreach ($rows as $r) {
+            if (!empty($r['system']) && strpos($r['group_name'], 'Prev Balance:') === 0) {
+                $carried[trim(substr($r['group_name'], 13))] = (int) $r['session_id'];
+            }
+        }
+
+        foreach ($rows as $i => $r) {
+            $rows[$i]['is_current'] = ((int) $r['session_id'] === $latestSession) ? 1 : 0;
+
+            // An outstanding fee in an older session whose balance was carried into a
+            // later one is settled through that carry-forward, not still owed here.
+            // Payments key on allocation_id, so this row keeps its original zero-paid
+            // figures forever and would otherwise read as an unpaid debt indefinitely.
+            $rows[$i]['carried_forward'] = (
+                isset($carried[$r['group_name']])
+                && $carried[$r['group_name']] > (int) $r['session_id']
+            ) ? 1 : 0;
         }
         return $rows;
     }
 
     public function getInvoiceBasic($enrollID = '')
     {
-        $sessionID = get_session_id();
         $this->db->select('s.id,s.register_no,e.branch_id,e.id as enroll_id,s.first_name,s.last_name,s.stoppage_point_id,s.email as student_email,s.current_address as student_address,c.name as class_name,b.school_name,b.email as school_email,b.mobileno as school_mobileno,b.address as school_address,p.father_name,se.name as section_name');
         $this->db->from('enroll as e');
         $this->db->join('student as s', 's.id = e.student_id', 'inner');
@@ -316,8 +355,8 @@ class Fees_model extends MY_Model
         if (!is_superadmin_loggedin()) {
             $this->db->where('e.branch_id', get_loggedin_branch_id());
         }
+        // e.id uniquely identifies one enroll row; no session filter needed.
         $this->db->where('e.id', $enrollID);
-        $this->db->where('e.session_id', $sessionID);
         return $this->db->get()->row_array();
     }
 
@@ -371,7 +410,7 @@ class Fees_model extends MY_Model
         $this->datatables->join('section as se', 'se.id = e.section_id', 'left');
         $this->datatables->where('fa.session_id', get_session_id());
         // student.active column does not exist in this schema — omitted
-        $this->datatables->where('fa.branch_id', $branchID);
+        $this->datatables->where('e.branch_id', $branchID);
         if (!empty($class_id)) {
             $this->datatables->where('e.class_id', $class_id);
         }
@@ -631,8 +670,7 @@ class Fees_model extends MY_Model
             $this->db->join('class as c', 'c.id = e.class_id', 'left');
             $this->db->join('section as se', 'se.id = e.section_id', 'left');
             $this->db->join('payment_types as pt', 'pt.id = h.pay_via', 'left');
-            $this->db->where('ff.session_id', $sessionID);
-                $this->db->where('h.date  >=', $start);
+            $this->db->where('h.date  >=', $start);
             $this->db->where('h.date <=', $end);
             $this->db->where('e.branch_id', $branchID);
             if ($onlyFine == true) {

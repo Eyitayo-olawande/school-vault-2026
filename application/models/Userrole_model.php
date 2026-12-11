@@ -97,7 +97,8 @@ class Userrole_model extends MY_Model
         } elseif (is_parent_loggedin()) {
             $studentID = get_activeChildren_id();
         }
-        $this->db->select('CONCAT_WS(" ",s.first_name, s.last_name) as fullname,s.email as student_email,s.register_no,e.branch_id,e.id as enroll_id,e.student_id,s.hostel_id,s.room_id,s.route_id,s.vehicle_id,e.class_id,e.section_id,c.name as class_name,se.name as section_name,b.school_name,b.email as school_email,b.mobileno as school_mobileno,b.address as school_address');
+        $sel = 'CONCAT_WS(" ",s.first_name, s.last_name) as fullname,s.email as student_email,s.register_no,e.branch_id,e.id as enroll_id,e.student_id,s.hostel_id,s.room_id,s.route_id,s.vehicle_id,e.class_id,e.section_id,c.name as class_name,se.name as section_name,b.school_name,b.email as school_email,b.mobileno as school_mobileno,b.address as school_address';
+        $this->db->select($sel);
         $this->db->from('enroll as e');
         $this->db->join('student as s', 's.id = e.student_id', 'inner');
         $this->db->join('branch as b', 'b.id = e.branch_id', 'left');
@@ -105,6 +106,19 @@ class Userrole_model extends MY_Model
         $this->db->join('section as se', 'se.id = e.section_id', 'left');
         $this->db->where('s.id', $studentID);
         $this->db->where('e.session_id', $sessionID);
+        $result = $this->db->get()->row_array();
+        if (!empty($result)) return $result;
+
+        // Student not enrolled in current session — fall back to most recent enrollment.
+        $this->db->select($sel);
+        $this->db->from('enroll as e');
+        $this->db->join('student as s', 's.id = e.student_id', 'inner');
+        $this->db->join('branch as b', 'b.id = e.branch_id', 'left');
+        $this->db->join('class as c', 'c.id = e.class_id', 'left');
+        $this->db->join('section as se', 'se.id = e.section_id', 'left');
+        $this->db->where('s.id', $studentID);
+        $this->db->order_by('e.session_id', 'DESC');
+        $this->db->limit(1);
         return $this->db->get()->row_array();
     }
 
@@ -159,12 +173,17 @@ class Userrole_model extends MY_Model
         $search_arr = array();
         $searchQuery = "";
         if($searchValue != ''){
-            $search_arr[] = " (`online_exam`.`title` like '%".$searchValue."%' OR `online_exam`.`exam_start` like '%".$searchValue."%' OR `online_exam`.`exam_end` like '%".$searchValue."%') ";
+            $safeSearch = $this->db->escape_like_str($searchValue);
+            $search_arr[] = " (`online_exam`.`title` like '%".$safeSearch."%' OR `online_exam`.`exam_start` like '%".$safeSearch."%' OR `online_exam`.`exam_end` like '%".$safeSearch."%') ";
         }
 
         $userID = get_loggedin_user_id();
-        $enroll = $this->db->where(array('student_id' => $userID, 'session_id' => $sessionID))->get('enroll')->row();
-   
+        $enroll = $this->db->where('student_id', $userID)->get('enroll')->row();
+        if (empty($enroll)) {
+            echo json_encode(array('draw' => (int)$draw, 'recordsTotal' => 0, 'recordsFiltered' => 0, 'data' => array()));
+            return;
+        }
+
         $branch_id = $this->db->escape(get_loggedin_branch_id());
         $search_arr[] = " `online_exam`.`branch_id` = $branch_id AND `online_exam`.`class_id` = " . $this->db->escape($enroll->class_id);
 
@@ -296,6 +315,9 @@ class Userrole_model extends MY_Model
         $studentID = $this->db->escape(get_loggedin_user_id());
         $sql = "SELECT `online_exam`.*, `class`.`name` as `class_name`,(SELECT COUNT(`id`) FROM `questions_manage` WHERE `questions_manage`.`onlineexam_id`=`online_exam`.`id`) as `questions_qty`,(SELECT COUNT(`id`) FROM `online_exam_payment` WHERE `online_exam_payment`.`exam_id`=`online_exam`.`id` AND `online_exam_payment`.`student_id`=$studentID) as `payment_status`, `branch`.`name` as `branchname` FROM `online_exam` INNER JOIN `branch` ON `branch`.`id` = `online_exam`.`branch_id` LEFT JOIN `class` ON `class`.`id` = `online_exam`.`class_id` WHERE `online_exam`.`session_id` = $sessionID AND `online_exam`.`publish_status` = '1' AND `online_exam`.`id` = $onlineexamID AND `online_exam`.`branch_id` = $branchID AND `online_exam`.`class_id` = $classID";
         $records = $this->db->query($sql)->row();
+        if (empty($records)) {
+            return [];
+        }
         $sectionList = json_decode($records->section_id, true);
         if (in_array($sectionID, $sectionList)) {
             return $records;

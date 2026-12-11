@@ -106,6 +106,12 @@ if (empty($studentSubmitted)) {
     var timeSpentLog   = {};
     var ansChanges     = {};
     var examID;
+    var isSubmitting   = false;
+
+    $(document).on('submit', '#answerForm', function() {
+        if (isSubmitting) return false;
+        isSubmitting = true;
+    });
 
     // ── Navigation ─────────────────────────────────────────────────
     function navTo(n) {

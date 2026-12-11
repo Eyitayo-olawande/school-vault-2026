@@ -401,11 +401,18 @@ class Userrole extends User_Controller
             ),
         );
         $stu = $this->userrole_model->getStudentDetails();
+        if (empty($stu)) {
+            $this->session->set_flashdata('error', translate('no_fees_have_been_allocated'));
+            redirect('userrole/dashboard');
+            return;
+        }
         $this->data['config'] = $this->get_payment_config();
         $this->data['getUser'] = $this->userrole_model->getUserDetails();
         $this->data['getOfflinePaymentsConfig'] = $this->userrole_model->getOfflinePaymentsConfig();
-        $this->data['invoice'] = $this->fees_model->getInvoiceStatus($stu['student_id']);
-        $this->data['basic'] = $this->fees_model->getInvoiceBasic($stu['student_id']);
+        // Show all sessions: status and allocations cover every session, not just current.
+        $this->data['invoice']      = $this->fees_model->getInvoiceStatusAllSessions($stu['student_id']);
+        $this->data['basic']        = $this->fees_model->getInvoiceBasic($stu['enroll_id']);
+        $this->data['allocations']  = $this->fees_model->getInvoiceDetailsAllSessions($stu['student_id']);
         $this->data['title'] = translate('fees_history');
         $this->data['main_menu'] = 'fees';
         $this->data['sub_page'] = 'userrole/collect';
@@ -719,18 +726,32 @@ class Userrole extends User_Controller
                 $studentAttempt = $this->onlineexam_model->getStudentAttempt($exam->id);
 
                 if ($activeAttempt && !empty($activeAttempt->started_at)) {
-                    // Reconnect to existing attempt — do NOT increment count
-                    $elapsed          = $now - strtotime($activeAttempt->started_at);
-                    $totalSecs        = $durationSecs + (int)$activeAttempt->extra_minutes * 60;
-                    $remaining_seconds = max(0, $totalSecs - $elapsed);
-                    $status           = ($remaining_seconds > 0) ? 1 : 0;
-                    $message          = ($remaining_seconds <= 0) ? 'Time has expired. Your exam will be submitted.' : '';
-                } elseif ($exam->limits_participation > $studentAttempt) {
-                    // New attempt — record started_at now
+                    $elapsed   = $now - strtotime($activeAttempt->started_at);
+                    $totalSecs = $durationSecs + (int)$activeAttempt->extra_minutes * 60;
+
+                    if ($elapsed < $totalSecs) {
+                        // Reconnect: time remaining based on when this student started
+                        $remaining_seconds = max(0, $totalSecs - $elapsed);
+                        $status  = ($remaining_seconds > 0) ? 1 : 0;
+                        $message = ($remaining_seconds <= 0) ? 'Time has expired. Your exam will be submitted.' : '';
+                    } elseif ($exam->limits_participation == 0 || $exam->limits_participation > $studentAttempt) {
+                        // Stranded attempt (browser crash/disconnect) — start fresh with full duration
+                        $this->onlineexam_model->addStudentAttemts($exam->id);
+                        $extraMinutes      = $this->onlineexam_model->getExtraMinutes($exam->id);
+                        $remaining_seconds = $durationSecs + $extraMinutes * 60;
+                        $status  = 1;
+                        $message = '';
+                    } else {
+                        $status  = 0;
+                        $message = 'Time has expired. Your exam will be submitted.';
+                    }
+                } elseif ($exam->limits_participation == 0 || $exam->limits_participation > $studentAttempt) {
+                    // New attempt — always give the full duration
                     $this->onlineexam_model->addStudentAttemts($exam->id);
                     $extraMinutes      = $this->onlineexam_model->getExtraMinutes($exam->id);
                     $remaining_seconds = $durationSecs + $extraMinutes * 60;
-                    $status            = 1;
+                    $status  = 1;
+                    $message = '';
                 } else {
                     $status  = 0;
                     $message = 'You have already reached the maximum number of exam attempts.';
@@ -801,6 +822,16 @@ class Userrole extends User_Controller
             }
             $studentID = get_loggedin_user_id();
             $online_examID = $this->input->post('online_exam_id');
+
+            $alreadySubmitted = $this->db
+                ->where(['student_id' => $studentID, 'online_exam_id' => $online_examID])
+                ->count_all_results('online_exam_submitted');
+            if ($alreadySubmitted > 0) {
+                redirect(base_url('userrole/online_exam'));
+                return;
+            }
+
+            $this->db->trans_start();
             $variable = $this->input->post('answer');
             if (!empty($variable)) {
                 $saveAnswer = array();
@@ -844,10 +875,17 @@ class Userrole extends User_Controller
                 }
                 // Remove any auto-saved answers before the final batch insert
                 $this->db->where(['student_id' => $studentID, 'online_exam_id' => $online_examID])->delete('online_exam_answer');
-                $this->db->insert_batch('online_exam_answer', $saveAnswer);
-                $this->db->insert('online_exam_submitted', ['student_id' => get_loggedin_user_id(), 'online_exam_id' => $online_examID, 'created_at' => date('Y-m-d H:i:s')]);
+                if (!empty($saveAnswer)) {
+                    $this->db->insert_batch('online_exam_answer', $saveAnswer);
+                }
             }
-            set_alert('success', translate('your_exam_has_been_successfully_submitted'));
+            $this->db->insert('online_exam_submitted', ['student_id' => $studentID, 'online_exam_id' => $online_examID, 'created_at' => date('Y-m-d H:i:s')]);
+            $this->db->trans_complete();
+            if ($this->db->trans_status() === false) {
+                set_alert('error', 'Submission failed. Please try again.');
+            } else {
+                set_alert('success', translate('your_exam_has_been_successfully_submitted'));
+            }
             redirect(base_url('userrole/online_exam'));
         }
     }
@@ -874,20 +912,12 @@ class Userrole extends User_Controller
         $submitted = $this->onlineexam_model->getStudentSubmitted($examID);
         if (!empty($submitted)) { echo json_encode(['status' => 0]); return; }
 
-        $existing = $this->db->where(['student_id' => $studentID, 'online_exam_id' => $examID, 'question_id' => $questionID])
-                             ->get('online_exam_answer')->row();
-        if ($existing) {
-            $this->db->where(['student_id' => $studentID, 'online_exam_id' => $examID, 'question_id' => $questionID])
-                     ->update('online_exam_answer', ['answer' => $answer, 'created_at' => date('Y-m-d H:i:s')]);
-        } else {
-            $this->db->insert('online_exam_answer', [
-                'student_id'     => $studentID,
-                'online_exam_id' => $examID,
-                'question_id'    => $questionID,
-                'answer'         => $answer,
-                'created_at'     => date('Y-m-d H:i:s'),
-            ]);
-        }
+        $this->db->query(
+            "INSERT INTO `online_exam_answer` (`student_id`, `online_exam_id`, `question_id`, `answer`, `created_at`)
+             VALUES (?, ?, ?, ?, ?)
+             ON DUPLICATE KEY UPDATE `answer` = VALUES(`answer`), `created_at` = VALUES(`created_at`)",
+            [$studentID, $examID, $questionID, $answer, date('Y-m-d H:i:s')]
+        );
         echo json_encode(['status' => 1, 'ts' => date('H:i:s')]);
     }
 

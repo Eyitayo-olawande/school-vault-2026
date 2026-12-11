@@ -652,16 +652,20 @@ class Onlineexam_model extends MY_Model
 
     public function getExamQuestions($onlineexamID = null, $random_type = 0)
     {
-        $this->db->select('questions_manage.*,questions.id as qus_id,questions.*')->from('questions_manage');
-        $this->db->join('questions', 'questions.id = questions_manage.question_id');
-        $this->db->where('questions_manage.onlineexam_id', $onlineexamID);
-        if ($random_type == 1) {
-            $this->db->order_by('rand()');
-        } else {
-            $this->db->order_by('questions_manage.id', 'DESC');
-        }
-        $query = $this->db->get();
-        return $query->result();
+        $studentID = $this->db->escape(get_loggedin_user_id());
+        $examID    = $this->db->escape($onlineexamID);
+        $orderBy   = ($random_type == 1) ? 'rand()' : '`questions_manage`.`id` DESC';
+        $sql = "SELECT `questions_manage`.*, `questions`.`id` as `qus_id`, `questions`.*,
+                       `online_exam_answer`.`answer` as `sb_ans`
+                FROM `questions_manage`
+                INNER JOIN `questions` ON `questions`.`id` = `questions_manage`.`question_id`
+                LEFT JOIN `online_exam_answer`
+                    ON `online_exam_answer`.`online_exam_id` = `questions_manage`.`onlineexam_id`
+                    AND `online_exam_answer`.`question_id` = `questions`.`id`
+                    AND `online_exam_answer`.`student_id` = $studentID
+                WHERE `questions_manage`.`onlineexam_id` = $examID
+                ORDER BY $orderBy";
+        return $this->db->query($sql)->result();
     }
 
     public function getExamResults($onlineexamID = null, $studentID = 0)
@@ -705,21 +709,12 @@ class Onlineexam_model extends MY_Model
 
     public function addStudentAttemts($onlineexamID)
     {
-        $now   = date('Y-m-d H:i:s');
-        $query = $this->db->where(array('student_id' => get_loggedin_user_id(), 'online_exam_id' => $onlineexamID))->get('online_exam_attempts');
-        if ($query->num_rows() > 0) {
-            $this->db->set('count', 'count+1', false);
-            $this->db->set('started_at', $now);
-            $this->db->where('id', $query->row()->id);
-            $this->db->update('online_exam_attempts');
-        } else {
-            $this->db->insert('online_exam_attempts', [
-                'student_id'    => get_loggedin_user_id(),
-                'online_exam_id'=> $onlineexamID,
-                'count'         => 1,
-                'started_at'    => $now,
-            ]);
-        }
+        $this->db->query(
+            "INSERT INTO `online_exam_attempts` (`student_id`, `online_exam_id`, `count`, `started_at`)
+             VALUES (?, ?, 1, ?)
+             ON DUPLICATE KEY UPDATE `count` = `count` + 1, `started_at` = VALUES(`started_at`)",
+            [get_loggedin_user_id(), $onlineexamID, date('Y-m-d H:i:s')]
+        );
     }
 
     public function getActiveAttempt($onlineexamID)
@@ -745,7 +740,7 @@ class Onlineexam_model extends MY_Model
             se.name AS section_name,
             IFNULL(oea.count, 0) AS attempt_count,
             IFNULL(oea.extra_minutes, 0) AS extra_minutes,
-            oes.id AS submitted_id
+            MAX(oes.id) AS submitted_id
         ');
         $this->db->from('enroll e');
         $this->db->join('student s', 's.id = e.student_id');
@@ -759,6 +754,7 @@ class Onlineexam_model extends MY_Model
             $this->db->where_in('e.section_id', $sectionIDs);
         }
         $this->db->where('e.session_id', get_session_id());
+        $this->db->group_by('s.id');
         $this->db->order_by('se.name ASC, s.register_no ASC');
         return $this->db->get()->result_array();
     }
@@ -769,7 +765,7 @@ class Onlineexam_model extends MY_Model
         $row = $this->db->where(['student_id' => $studentID, 'online_exam_id' => $examID])->get('online_exam_attempts')->row();
         if ($row) {
             $newCount = max(0, $row->count - 1);
-            $this->db->where('id', $row->id)->update('online_exam_attempts', ['count' => $newCount, 'extra_minutes' => (int)$extraMinutes]);
+            $this->db->where('id', $row->id)->update('online_exam_attempts', ['count' => $newCount, 'extra_minutes' => (int)$extraMinutes, 'started_at' => NULL]);
         } else {
             $this->db->insert('online_exam_attempts', ['student_id' => $studentID, 'online_exam_id' => $examID, 'count' => 0, 'extra_minutes' => (int)$extraMinutes]);
         }
