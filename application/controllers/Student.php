@@ -561,10 +561,22 @@ class Student extends Admin_Controller
         }
 
         $branchID = $this->application_model->get_branch_id();
+
+        // Build session dropdown list
+        $sessions = $this->db->order_by('school_year DESC')->get('schoolyear')->result_array();
+        $sessionList = [];
+        foreach ($sessions as $s) {
+            $sessionList[$s['id']] = $s['school_year'];
+        }
+        $this->data['session_list']   = $sessionList;
+        $this->data['active_session'] = get_session_id();
+
         if (isset($_POST['search'])) {
-            $classID = $this->input->post('class_id');
+            $classID   = $this->input->post('class_id');
             $sectionID = $this->input->post('section_id');
-            $this->data['students'] = $this->application_model->getStudentListByClassSection($classID, $sectionID, $branchID, false, true);
+            $sessionID = (int) $this->input->post('session_id') ?: get_session_id();
+            $this->data['students']   = $this->application_model->getStudentListByClassSection($classID, $sectionID, $branchID, false, true, $sessionID);
+            $this->data['session_id'] = $sessionID;
         }
         $this->data['branch_id'] = $branchID;
         $this->data['title'] = translate('student_list');

@@ -91,72 +91,135 @@ $selTerm    = isset($term) ? $term : '';
 
         <?php if (isset($invoicelist)): ?>
         <section class="panel appear-animation" data-appear-animation="<?=$global_config['animations']?>" data-appear-animation-delay="100">
-            <?php echo form_open('fees/invoicePrint', ['class' => 'printIn']); ?>
+            <?php echo form_open('fees/save_exit_status', ['id' => 'exitStatusForm']); ?>
+            <!-- pass filter context so the save action can show a useful redirect -->
+            <input type="hidden" name="back_session_id"  value="<?=htmlspecialchars($selSession)?>">
+            <input type="hidden" name="back_class_id"    value="<?=htmlspecialchars(isset($class_id) ? $class_id : '')?>">
+            <input type="hidden" name="back_section_id"  value="<?=htmlspecialchars(isset($section_id) ? $section_id : '')?>">
+            <input type="hidden" name="back_term"        value="<?=htmlspecialchars($selTerm)?>">
             <header class="panel-heading">
                 <h4 class="panel-title">
-                    <i class="fas fa-list-ol"></i> <?=translate('student_list')?>
+                    <i class="fas fa-user-graduate"></i> <?=translate('student_list')?>
                     <?php if (!empty($selTerm)): ?>
                         <span class="text-muted" style="font-size:0.85em"> &mdash; No <?=htmlspecialchars($selTerm)?> allocation</span>
                     <?php else: ?>
                         <span class="text-muted" style="font-size:0.85em"> &mdash; No fees allocated</span>
                     <?php endif; ?>
                     <span class="badge badge-danger ml-sm"><?=count($invoicelist)?></span>
+                    <?php if (!empty($invoicelist)): ?>
                     <div class="panel-btn">
-                        <button type="submit" class="btn btn-default btn-circle"
-                            data-loading-text="<i class='fas fa-spinner fa-spin'></i> Processing">
+                        <button type="submit" form="exitStatusForm" id="saveExitBtn"
+                            class="btn btn-default btn-circle"
+                            data-loading-text="<i class='fas fa-spinner fa-spin'></i> Saving...">
+                            <i class="fas fa-save"></i> Save Exit Status
+                        </button>
+                    </div>
+                    <?php endif; ?>
+                    <div class="panel-btn">
+                        <button type="button" id="printListBtn" class="btn btn-default btn-circle">
                             <i class="fas fa-print"></i> <?=translate('generate')?>
                         </button>
                     </div>
                 </h4>
             </header>
             <div class="panel-body">
-                <div class="mb-md mt-md">
-                    <div class="export_title"><?=translate('invoice') . ' ' . translate('list')?></div>
-
-                    <?php if (empty($invoicelist)): ?>
-                    <div class="alert alert-success">
-                        <i class="fas fa-check-circle"></i>
-                        All students in this class<?= !empty($selTerm) ? ' have a ' . htmlspecialchars($selTerm) . ' fee allocation' : ' have fee allocations'?>.
-                    </div>
-                    <?php else: ?>
-                    <table class="table table-bordered table-condensed table-hover mb-none tbr-top table-export">
+                <?php if (empty($invoicelist)): ?>
+                <div class="alert alert-success mb-none mt-sm">
+                    <i class="fas fa-check-circle"></i>
+                    All students in this class<?= !empty($selTerm) ? ' have a ' . htmlspecialchars($selTerm) . ' fee allocation' : ' have fee allocations'?>.
+                </div>
+                <?php else: ?>
+                <div class="table-responsive mb-md mt-sm">
+                    <table class="table table-bordered table-condensed table-hover table-export" id="withoutFeesTable">
                         <thead>
                             <tr>
-                                <th class="hidden-print">
+                                <th width="10" class="no-sort">
                                     <div class="checkbox-replace">
-                                        <label class="i-checks" data-toggle="tooltip" data-original-title="Print Show / Hidden">
-                                            <input type="checkbox" name="select-all" id="selectAllchkbox"> <i></i>
+                                        <label class="i-checks" data-toggle="tooltip" data-original-title="Select all">
+                                            <input type="checkbox" id="selectAllchkbox"><i></i>
                                         </label>
                                     </div>
                                 </th>
+                                <th class="no-sort"><?=translate('photo')?></th>
                                 <th><?=translate('student')?></th>
                                 <th><?=translate('class')?></th>
                                 <th><?=translate('section')?></th>
                                 <th><?=translate('register_no')?></th>
-                                <th><?=translate('roll')?></th>
-                                <th><?=translate('mobile_no')?></th>
+                                <th width="60"><?=translate('roll')?></th>
+                                <th><?=translate('age')?></th>
+                                <th><?=translate('guardian_name')?></th>
+                                <th class="no-sort">
+                                    Exit Status
+                                    <div style="margin-top:5px; white-space:nowrap;">
+                                        <button type="button" class="btn btn-xs btn-default btn-set-all-exit" data-value="left" title="Set all to Left/Withdrawn">All Left</button>
+                                        <button type="button" class="btn btn-xs btn-primary btn-set-all-exit" data-value="graduated" title="Set all to Graduate">All Graduate</button>
+                                        <button type="button" class="btn btn-xs btn-link btn-set-all-exit" data-value="" title="Clear all exit status">Clear</button>
+                                    </div>
+                                </th>
+                                <th class="no-sort"><?=translate('action')?></th>
                             </tr>
                         </thead>
                         <tbody>
                         <?php foreach ($invoicelist as $row): ?>
                             <tr>
-                                <td class="hidden-print checked-area">
+                                <td class="checked-area">
                                     <div class="checkbox-replace">
-                                        <label class="i-checks"><input type="checkbox" name="student_id[]" value="<?=$row['student_id']?>"><i></i></label>
+                                        <label class="i-checks">
+                                            <input type="checkbox" name="student_id[]" value="<?=$row['student_id']?>"><i></i>
+                                        </label>
                                     </div>
+                                </td>
+                                <td class="center">
+                                    <img src="<?=get_image_url('student', $row['photo'])?>" height="50">
                                 </td>
                                 <td><?=htmlspecialchars($row['first_name'] . ' ' . $row['last_name'])?></td>
                                 <td><?=htmlspecialchars($row['class_name'])?></td>
                                 <td><?=htmlspecialchars($row['section_name'])?></td>
                                 <td><?=htmlspecialchars($row['register_no'])?></td>
                                 <td><?=htmlspecialchars($row['roll'])?></td>
-                                <td><?=htmlspecialchars($row['mobileno'])?></td>
+                                <td>
+                                    <?php
+                                    if (!empty($row['birthday'])) {
+                                        $bday = new DateTime($row['birthday']);
+                                        echo html_escape($bday->diff(new DateTime('today'))->y);
+                                    } else {
+                                        echo 'N/A';
+                                    }
+                                    ?>
+                                </td>
+                                <td><?=(!empty($row['parent_id']) ? get_type_name_by_id('parent', $row['parent_id']) : 'N/A')?></td>
+                                <td class="leave">
+                                    <select name="exit_status[<?=(int)$row['enroll_id']?>]"
+                                        class="form-control input-sm exit-type-select">
+                                        <option value="">— Keep enrolled —</option>
+                                        <option value="left">Left / Withdrawn</option>
+                                        <option value="graduated">Graduate</option>
+                                    </select>
+                                    <small class="leave-note text-muted" style="display:none; margin-top:4px;">
+                                        <i class="fas fa-info-circle"></i> Will be moved to alumni
+                                    </small>
+                                </td>
+                                <td class="action">
+                                    <a href="<?=base_url('student/profile/' . $row['student_id'])?>"
+                                        class="btn btn-default btn-circle icon"
+                                        data-toggle="tooltip" data-original-title="<?=translate('details')?>" target="_blank">
+                                        <i class="far fa-arrow-alt-circle-right"></i>
+                                    </a>
+                                </td>
                             </tr>
                         <?php endforeach; ?>
                         </tbody>
                     </table>
-                    <?php endif; ?>
                 </div>
+                <div class="row">
+                    <div class="col-md-offset-9 col-md-3">
+                        <button type="submit" form="exitStatusForm" class="btn btn-default btn-block"
+                            data-loading-text="<i class='fas fa-spinner fa-spin'></i> Saving...">
+                            <i class="fas fa-save"></i> Save Exit Status
+                        </button>
+                    </div>
+                </div>
+                <?php endif; ?>
             </div>
             <?php echo form_close(); ?>
         </section>
@@ -164,22 +227,64 @@ $selTerm    = isset($term) ? $term : '';
     </div>
 </div>
 
+<!-- Hidden print form -->
+<?php if (isset($invoicelist) && !empty($invoicelist)): ?>
+<form id="printListForm" action="<?=base_url('fees/invoicePrint')?>" method="post" style="display:none;" class="printIn">
+    <?=form_hidden($this->security->get_csrf_token_name(), $this->security->get_csrf_hash())?>
+    <?php foreach ($invoicelist as $row): ?>
+        <input type="checkbox" name="student_id[]" value="<?=$row['student_id']?>" checked>
+    <?php endforeach; ?>
+</form>
+<?php endif; ?>
+
 <script>
 $(document).ready(function () {
-    $('form.printIn').on('submit', function (e) {
-        e.preventDefault();
-        var btn = $(this).find('[type="submit"]');
+
+    // Select-all checkbox
+    $('#selectAllchkbox').on('change', function () {
+        $('#withoutFeesTable tbody input[type="checkbox"]').prop('checked', this.checked);
+    });
+
+    // Bulk exit status buttons
+    $(document).on('click', '.btn-set-all-exit', function () {
+        var val = $(this).data('value');
+        $('.exit-type-select').val(val).trigger('change');
+    });
+
+    // Per-row exit type change: show/hide leave note
+    $(document).on('change', '.exit-type-select', function () {
+        var isExit = $(this).val() !== '';
+        $(this).closest('td').find('.leave-note').toggle(isExit);
+    });
+
+    // Warn before saving if no rows have an exit status set
+    $('#exitStatusForm').on('submit', function () {
+        var anySet = false;
+        $('.exit-type-select').each(function () {
+            if ($(this).val() !== '') { anySet = true; return false; }
+        });
+        if (!anySet) {
+            alert('No exit status selected. Please choose Left/Withdrawn or Graduate for at least one student.');
+            return false;
+        }
+        var count = $('.exit-type-select').filter(function () { return $(this).val() !== ''; }).length;
+        return confirm(count + ' student(s) will be marked and moved to alumni. Continue?');
+    });
+
+    // Print button
+    $('#printListBtn').on('click', function () {
+        var form = document.getElementById('printListForm');
+        if (!form) return;
         $.ajax({
-            url: $(this).attr('action'),
+            url: form.action,
             type: 'POST',
-            data: $(this).serialize(),
+            data: $(form).serialize(),
             dataType: 'html',
             cache: false,
-            beforeSend: function () { btn.button('loading'); },
             success: function (data) { fn_printElem(data, true); },
-            error: function () { btn.button('reset'); alert('An error occurred, please try again'); },
-            complete: function () { btn.button('reset'); }
+            error: function () { alert('Print error, please try again.'); }
         });
     });
+
 });
 </script>

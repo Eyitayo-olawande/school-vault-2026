@@ -160,6 +160,17 @@ class Fees extends Admin_Controller
             }
             if ($this->form_validation->run() !== false) {
                 if ($sel != 0) {
+                    // Guard: reject if any chosen fee type already belongs to another group
+                    $newTypeIds = array_values(array_filter(array_column($elems, 'fees_type_id')));
+                    $conflict   = $this->_fee_type_cross_group_conflict($newTypeIds, 0);
+                    if ($conflict) {
+                        $array = ['status' => 'fail', 'error' => [
+                            'name' => 'Fee type "' . $conflict['type_name'] . '" is already in group "' . $conflict['group_name'] . '". Sharing a fee type across groups will double-charge students allocated to both.',
+                        ]];
+                        echo json_encode($array);
+                        exit();
+                    }
+
                     $arrayGroup = array(
                         'name' => $this->input->post('name'),
                         'description' => $this->input->post('description'),
@@ -225,6 +236,18 @@ class Fees extends Admin_Controller
             if ($this->form_validation->run() !== false) {
                 if (count($sel)) {
                     $groupID = $this->input->post('group_id');
+
+                    // Guard: reject if any chosen fee type already belongs to a DIFFERENT group
+                    $editTypeIds = array_values(array_filter($sel));
+                    $conflict    = $this->_fee_type_cross_group_conflict($editTypeIds, (int)$groupID);
+                    if ($conflict) {
+                        $array = ['status' => 'fail', 'error' => [
+                            'name' => 'Fee type "' . $conflict['type_name'] . '" is already in group "' . $conflict['group_name'] . '". Sharing a fee type across groups will double-charge students allocated to both.',
+                        ]];
+                        echo json_encode($array);
+                        exit();
+                    }
+
                     $arrayGroup = array(
                         'name' => $this->input->post('name'),
                         'description' => $this->input->post('description'),
@@ -456,6 +479,30 @@ class Fees extends Admin_Controller
     }
 
     /**
+     * Guard against a fee type being added to more than one fee group.
+     * When a fee type already belongs to another group, any student allocated
+     * to both groups gets charged twice for the same fee item.
+     *
+     * @param  int[]  $typeIds        fee_type_id values being saved into $groupId
+     * @param  int    $excludeGroupId group being edited (0 for new groups)
+     * @return array|null  ['type_name'=>..., 'group_name'=>...] on conflict, null if clean
+     */
+    private function _fee_type_cross_group_conflict(array $typeIds, $excludeGroupId = 0)
+    {
+        if (empty($typeIds)) return null;
+        $typeList = implode(',', array_map('intval', $typeIds));
+        $sql = "SELECT ft.name AS type_name, fg.name AS group_name
+                FROM fee_groups_details fgd
+                JOIN fees_type  ft ON ft.id  = fgd.fee_type_id
+                JOIN fee_groups fg ON fg.id  = fgd.fee_groups_id
+                WHERE fgd.fee_type_id IN ({$typeList})
+                  AND fgd.fee_groups_id != " . (int)$excludeGroupId . "
+                LIMIT 1";
+        $row = $this->db->query($sql)->row_array();
+        return empty($row) ? null : $row;
+    }
+
+    /**
      * Fire DVA fee-allocation SMS if the student has a dedicated virtual account.
      * $studentId here is student.id (fee_allocation.student_id = student.id).
      */
@@ -630,7 +677,7 @@ class Fees extends Admin_Controller
                 $this->db->where('fa.session_id', get_session_id());
                 $this->db->where('e.branch_id', $branchID);
                 $this->db->where('e.class_id', $classID);
-                if (!empty($sectionID)) {
+                if (!empty($sectionID) && $sectionID !== 'all') {
                     $this->db->where('e.section_id', $sectionID);
                 }
                 $this->db->group_by('fa.student_id');
@@ -669,6 +716,59 @@ class Fees extends Admin_Controller
                 }
             }
         }
+    }
+
+    public function student_without_invoice_list()
+    {
+        if (!get_permission('invoice', 'is_view')) {
+            access_denied();
+        }
+        $branchID = $this->application_model->get_branch_id();
+        if ($this->input->post('search')) {
+            if (is_superadmin_loggedin()) {
+                $this->form_validation->set_rules('branch_id', translate('branch'), 'trim|required');
+            }
+            $this->form_validation->set_rules('session_id', 'Academic Session', 'trim|required');
+            $this->form_validation->set_rules('class_id',   translate('class'),   'trim|required');
+            if ($this->form_validation->run() == true) {
+                $sessionID = (int)$this->input->post('session_id');
+                $classID   = $this->input->post('class_id');
+                $sectionID = $this->input->post('section_id');
+                $term      = $this->input->post('term');
+                $this->data['invoicelist'] = $this->fees_model->getStudentsWithoutFeeAllocation(
+                    $sessionID, $classID, $sectionID, $term, $branchID
+                );
+                $this->data['session_id'] = $sessionID;
+                $this->data['class_id']   = $classID;
+                $this->data['section_id'] = $sectionID;
+                $this->data['term']       = $term;
+            }
+        }
+        $this->data['branch_id'] = $branchID;
+        $this->data['title']     = 'Students Without Fee Allocation';
+        $this->data['sub_page']  = 'fees/student_without_invoice_list';
+        $this->data['main_menu'] = 'fees';
+        $this->load->view('layout/index', $this->data);
+    }
+
+    public function save_exit_status()
+    {
+        if (!get_permission('invoice', 'is_view')) {
+            access_denied();
+        }
+        $exits = $this->input->post('exit_status');
+        if (is_array($exits)) {
+            foreach ($exits as $enroll_id => $exit_type) {
+                $enroll_id = (int)$enroll_id;
+                if ($enroll_id <= 0 || !in_array($exit_type, ['left', 'graduated'])) {
+                    continue;
+                }
+                $this->db->where('id', $enroll_id);
+                $this->db->update('enroll', ['is_alumni' => 1, 'leave_type' => $exit_type]);
+            }
+            $this->session->set_flashdata('success', count(array_filter($exits)) . ' student(s) marked and moved to alumni.');
+        }
+        redirect('fees/student_without_invoice_list');
     }
 
     public function invoice_delete($enrollID = '')
@@ -2542,73 +2642,53 @@ class Fees extends Admin_Controller
             show_error('Forbidden', 403);
         }
 
-        // Fetch every student who has 2+ allocations in the same session.
+        // TRUE duplicate: the exact same fee group allocated more than once to the
+        // same student in the same session (same student_id + group_id + session_id).
+        // Prefix/name matching is intentionally NOT used — a student can legitimately
+        // have multiple allocations with a similar fee name from different class levels.
         $candidates = $this->db->query("
-            SELECT fa.student_id, fa.session_id
+            SELECT fa.student_id, fa.group_id, fa.session_id, COUNT(*) AS cnt,
+                   GROUP_CONCAT(fa.id ORDER BY fa.id ASC) AS alloc_ids
             FROM fee_allocation fa
-            WHERE fa.group_id NOT IN (
-                SELECT id FROM fee_groups WHERE name LIKE '%BUS%' OR name LIKE '%MEAL%' OR name LIKE '%TRANSPORT%'
-            )
-            GROUP BY fa.student_id, fa.session_id
-            HAVING COUNT(*) > 1
+            GROUP BY fa.student_id, fa.group_id, fa.session_id
+            HAVING cnt > 1
         ")->result_array();
 
         $fixed   = [];
         $skipped = [];
 
         foreach ($candidates as $cand) {
-            $stuId  = (int) $cand['student_id'];
-            $sessId = (int) $cand['session_id'];
+            $stuId   = (int) $cand['student_id'];
+            $groupId = (int) $cand['group_id'];
+            $sessId  = (int) $cand['session_id'];
+            $ids     = array_map('intval', explode(',', $cand['alloc_ids']));
+            $keepId  = $ids[0]; // lowest alloc_id wins
 
-            // Get all non-transport allocations for this student+session, oldest first
-            $allocs = $this->db->query("
-                SELECT fa.id AS alloc_id, fg.name AS group_name
-                FROM fee_allocation fa
-                INNER JOIN fee_groups fg ON fg.id = fa.group_id
-                WHERE fa.student_id = {$stuId}
-                  AND fa.session_id  = {$sessId}
-                  AND fg.name NOT LIKE '%BUS%'
-                  AND fg.name NOT LIKE '%MEAL%'
-                  AND fg.name NOT LIKE '%TRANSPORT%'
-                ORDER BY fa.id ASC
-            ")->result_array();
+            $student   = $this->db->select('first_name, last_name, register_no')
+                                   ->where('id', $stuId)->get('student')->row_array();
+            $groupName = $this->db->select('name')->where('id', $groupId)
+                                   ->get('fee_groups')->row_array()['name'] ?? '';
 
-            // Build prefix → [alloc_ids] map
-            $prefixMap = [];
-            foreach ($allocs as $a) {
-                $prefix = strstr($a['group_name'], '(20', true);
-                if ($prefix === false) { $prefix = $a['group_name']; }
-                $prefix = strtoupper(trim($prefix));
-                $prefixMap[$prefix][] = $a;
-            }
+            for ($i = 1; $i < count($ids); $i++) {
+                $deleteId = $ids[$i];
 
-            // For each prefix that has more than one allocation, keep lowest, delete rest
-            foreach ($prefixMap as $prefix => $group) {
-                if (count($group) < 2) continue;
-                $keepId = (int) $group[0]['alloc_id'];
-                for ($i = 1; $i < count($group); $i++) {
-                    $deleteId = (int) $group[$i]['alloc_id'];
-                    $student  = $this->db->select('first_name, last_name, register_no')
-                                         ->where('id', $stuId)->get('student')->row_array();
+                // Move any payments that were recorded against the duplicate
+                $this->db->set('allocation_id', $keepId)
+                         ->where('allocation_id', $deleteId)
+                         ->update('fee_payment_history');
 
-                    // Move payments from duplicate to primary
-                    $this->db->set('allocation_id', $keepId)
-                             ->where('allocation_id', $deleteId)
-                             ->update('fee_payment_history');
+                $deleted = $this->db->where('id', $deleteId)->delete('fee_allocation');
 
-                    $deleted = $this->db->where('id', $deleteId)->delete('fee_allocation');
-
-                    $entry = [
-                        'keep_id'    => $keepId,
-                        'delete_id'  => $deleteId,
-                        'first_name' => $student['first_name'] ?? '',
-                        'last_name'  => $student['last_name']  ?? '',
-                        'register_no'=> $student['register_no'] ?? '',
-                        'fee_group'  => $group[$i]['group_name'],
-                    ];
-                    if ($deleted) { $fixed[]   = $entry; }
-                    else          { $skipped[] = $entry; }
-                }
+                $entry = [
+                    'keep_id'    => $keepId,
+                    'delete_id'  => $deleteId,
+                    'first_name' => $student['first_name'] ?? '',
+                    'last_name'  => $student['last_name']  ?? '',
+                    'register_no'=> $student['register_no'] ?? '',
+                    'fee_group'  => $groupName,
+                ];
+                if ($deleted) { $fixed[]   = $entry; }
+                else          { $skipped[] = $entry; }
             }
         }
 
@@ -2843,13 +2923,69 @@ class Fees extends Admin_Controller
             echo json_encode(['status' => 'error', 'message' => 'No students selected']);
             exit;
         }
+
+        $branchID  = $this->application_model->get_branch_id();
+        $sessionID = (int) get_session_id();
+
+        // Reminder template configured under Fees > Reminder
+        $remData = $this->db->where('branch_id', $branchID)->get('fees_reminder')->row_array();
+        if (empty($remData)) {
+            echo json_encode(['status' => 'error', 'message' => 'No fee reminder template found. Please configure one under Fees > Reminder first.']);
+            exit;
+        }
+
         $sent = 0;
         foreach ($studentIDs as $sid) {
-            $sid = (int)$sid;
+            $sid = (int) $sid;
             if (!$sid) continue;
-            $this->sms_model->send_sms(['student_id' => $sid, 'amount' => 0, 'paid_date' => date('d/m/Y')], 2);
+
+            // Student + parent contact info
+            $student = $this->db
+                ->select('CONCAT_WS(" ", s.first_name, s.last_name) AS child_name, s.mobileno AS child_mobileno, p.name AS guardian_name, p.mobileno AS guardian_mobileno')
+                ->from('student s')
+                ->join('parent p', 'p.id = s.parent_id', 'left')
+                ->where('s.id', $sid)
+                ->get()->row_array();
+
+            if (empty($student)) continue;
+
+            // Total outstanding balance: invoiced minus paid+discounted for this session
+            $invoiced = (float) $this->db
+                ->select('COALESCE(SUM(fgd.amount), 0) AS total', false)
+                ->from('fee_allocation fa')
+                ->join('fee_groups_details fgd', 'fgd.fee_groups_id = fa.group_id', 'inner')
+                ->where('fa.student_id', $sid)
+                ->where('fa.session_id', $sessionID)
+                ->where('fa.branch_id', $branchID)
+                ->get()->row()->total;
+
+            $paid = (float) $this->db
+                ->select('COALESCE(SUM(fph.amount) + SUM(fph.discount), 0) AS total', false)
+                ->from('fee_payment_history fph')
+                ->join('fee_allocation fa', 'fa.id = fph.allocation_id', 'inner')
+                ->where('fa.student_id', $sid)
+                ->where('fa.session_id', $sessionID)
+                ->where('fa.branch_id', $branchID)
+                ->where('fph.status', 'paid')
+                ->get()->row()->total;
+
+            $balance = max(0, $invoiced - $paid);
+            if ($balance <= 0) continue; // no outstanding — skip
+
+            $stuData = [
+                'guardian_name'    => $student['guardian_name'] ?: 'Parent/Guardian',
+                'child_name'       => $student['child_name'],
+                'due_date'         => date('d/m/Y'),
+                'balance_amount'   => number_format($balance, 0),
+                'type_name'        => 'School Fees',
+                'child_mobileno'   => $student['child_mobileno'],
+                'guardian_mobileno'=> $student['guardian_mobileno'],
+            ];
+
+            $this->sms_model->feeReminder($stuData, $remData);
             $sent++;
         }
+
         echo json_encode(['status' => 'success', 'message' => "Reminders sent to {$sent} student(s)"]);
         exit;
     }

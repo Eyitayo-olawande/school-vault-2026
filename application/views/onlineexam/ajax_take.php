@@ -63,7 +63,7 @@
 		<div class="cbt-sidebar">
 			<div class="cbt-grid">
 				<?php foreach ($questions as $k => $q) { ?>
-				<a class="cbt-chip <?= !empty($q->sb_ans) ? 'answered' : '' ?>" id="chip<?=$k+1?>" onclick="navTo(<?=$k+1?>)"><?=$k+1?></a>
+				<a class="cbt-chip <?= !empty($q->sb_ans ?? null) ? 'answered' : '' ?>" id="chip<?=$k+1?>" onclick="navTo(<?=$k+1?>)"><?=$k+1?></a>
 				<?php } ?>
 			</div>
 			<div class="cbt-legend">
@@ -96,11 +96,11 @@
 					<input type="radio" value="<?=$opt_val?>"
 					       name="answer[<?=$question->question_id?>][<?=$question->type?>]"
 					       id="opt<?=$k.$opt_val?>"
-					       <?= ($question->sb_ans == $opt_val) ? 'checked' : '' ?>>
+					       <?= (($question->sb_ans ?? null) == $opt_val) ? 'checked' : '' ?>>
 					<label for="opt<?=$k.$opt_val?>"><?=$question->{$opt_key}?></label>
 				</div>
 				<?php } } } elseif ($question->type == 2) {
-					$cbChecked = !empty($question->sb_ans) ? json_decode($question->sb_ans, true) : array();
+					$cbChecked = !empty($question->sb_ans ?? null) ? json_decode($question->sb_ans, true) : array();
 					foreach ($quesOption as $opt_key => $opt_val) {
 						if (!empty($question->{$opt_key})) { ?>
 				<div class="checkbox-replace mt-md">
@@ -116,13 +116,13 @@
 				<div class="radio-custom radio-success mt-md">
 					<input type="radio" value="1"
 					       name="answer[<?=$question->question_id?>][<?=$question->type?>]"
-					       id="tf1_<?=$k?>" <?= ($question->sb_ans === '1') ? 'checked' : '' ?>>
+					       id="tf1_<?=$k?>" <?= (($question->sb_ans ?? null) === '1') ? 'checked' : '' ?>>
 					<label for="tf1_<?=$k?>">TRUE</label>
 				</div>
 				<div class="radio-custom radio-success mt-md">
 					<input type="radio" value="0"
 					       name="answer[<?=$question->question_id?>][<?=$question->type?>]"
-					       id="tf0_<?=$k?>" <?= ($question->sb_ans === '0') ? 'checked' : '' ?>>
+					       id="tf0_<?=$k?>" <?= (($question->sb_ans ?? null) === '0') ? 'checked' : '' ?>>
 					<label for="tf0_<?=$k?>">FALSE</label>
 				</div>
 				<?php } elseif ($question->type == 4) { ?>

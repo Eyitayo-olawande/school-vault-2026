@@ -375,7 +375,7 @@ class Fees_model extends MY_Model
         if (!empty($class_id)) {
             $this->datatables->where('e.class_id', $class_id);
         }
-        if (!empty($section_id)) {
+        if (!empty($section_id) && $section_id !== 'all') {
             $this->datatables->where('e.section_id', $section_id);
         }
         // filter classes by teacher assigned classes
@@ -460,6 +460,50 @@ class Fees_model extends MY_Model
             "data" => $data,
         );
         return json_encode($json_data);
+    }
+
+    public function getStudentsWithoutFeeAllocation($sessionId, $classId, $sectionId, $term, $branchId)
+    {
+        $termClause = '';
+        if (!empty($term) && in_array($term, ['1ST TERM', '2ND TERM', '3RD TERM'])) {
+            $escapedTerm = $this->db->escape_like_str($term);
+            $termClause  = "AND fg.name LIKE '{$escapedTerm}%'";
+        }
+
+        $sectionClause = '';
+        if (!empty($sectionId) && $sectionId !== 'all') {
+            $sectionClause = 'AND e.section_id = ' . (int)$sectionId;
+        }
+
+        $sql = "
+            SELECT e.id AS enroll_id, e.student_id,
+                   s.first_name, s.last_name, s.register_no,
+                   s.photo, s.birthday, s.parent_id,
+                   e.roll, s.mobileno,
+                   c.name  AS class_name,
+                   sec.name AS section_name
+            FROM enroll e
+            JOIN student   s   ON s.id   = e.student_id
+            LEFT JOIN class    c   ON c.id   = e.class_id
+            LEFT JOIN section  sec ON sec.id = e.section_id
+            WHERE e.session_id = {$this->db->escape($sessionId)}
+              AND e.class_id   = {$this->db->escape($classId)}
+              AND e.branch_id  = {$this->db->escape($branchId)}
+              AND (e.is_alumni = 0 OR e.is_alumni IS NULL)
+              {$sectionClause}
+              AND NOT EXISTS (
+                  SELECT 1
+                  FROM fee_allocation fa
+                  JOIN fee_groups fg ON fg.id = fa.group_id
+                  WHERE fa.student_id = e.student_id
+                    AND fa.session_id = {$this->db->escape($sessionId)}
+                    AND fa.branch_id  = {$this->db->escape($branchId)}
+                    {$termClause}
+              )
+            ORDER BY s.first_name ASC, s.last_name ASC
+        ";
+
+        return $this->db->query($sql)->result_array();
     }
 
     public function getDueInvoiceDT_list($class_id = '', $section_id = '', $feegroup_id = '', $fee_feetype_id = '')

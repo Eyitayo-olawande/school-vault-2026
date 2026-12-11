@@ -437,7 +437,7 @@ endif;
 						<label class="control-label"><?=translate('guardian')?> <span class="required">*</span></label>
 						<div class="form-group">
 							<?php
-								$arrayParent = $this->app_lib->getSelectByBranch('parent', $branch_id);
+								$arrayParent = $this->app_lib->getAllParentsSelect();
 								echo form_dropdown("parent_id", $arrayParent, set_value('parent_id'), "class='form-control' id='parent_id'
 								data-plugin-selectTwo data-width='100%' ");
 							?>

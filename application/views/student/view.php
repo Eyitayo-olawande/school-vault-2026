@@ -1,4 +1,4 @@
-<?php  $widget = (is_superadmin_loggedin() ? 4 : 6); ?>
+<?php $widget = (is_superadmin_loggedin() ? 3 : 4); ?>
 <div class="row">
 	<div class="col-md-12">
 		<section class="panel">
@@ -8,13 +8,23 @@
 			<?php echo form_open($this->uri->uri_string(), array('class' => 'validate'));?>
 			<div class="panel-body">
 				<div class="row mb-sm">
-				<?php if (is_superadmin_loggedin() ): ?>
-					<div class="col-md-4">
+					<div class="col-md-<?php echo $widget; ?> mb-sm">
 						<div class="form-group">
-							<label class="control-label"><?=translate('branch')?> <span class="required">*</span></label>
+							<label class="control-label">Academic Session <span class="required">*</span></label>
 							<?php
-								$arrayBranch = $this->app_lib->getSelectList('branch');
-								echo form_dropdown("branch_id", $arrayBranch, set_value('branch_id'), "class='form-control' onchange='getClassByBranch(this.value)'
+								$selSession = isset($session_id) ? $session_id : $active_session;
+								echo form_dropdown('session_id', $session_list, $selSession,
+									"class='form-control' required data-plugin-selectTwo data-width='100%' data-minimum-results-for-search='Infinity'");
+							?>
+						</div>
+					</div>
+				<?php if (is_superadmin_loggedin()): ?>
+					<div class="col-md-<?php echo $widget; ?> mb-sm">
+						<div class="form-group">
+							<label class="control-label"><?=translate('branch')?></label>
+							<?php
+								$arrayBranch = array('' => 'All Branches') + $this->app_lib->getSelectList('branch');
+								echo form_dropdown('branch_id', $arrayBranch, set_value('branch_id'), "class='form-control' onchange='getClassByBranch(this.value)'
 								data-plugin-selectTwo data-width='100%' data-minimum-results-for-search='Infinity'");
 							?>
 						</div>
@@ -22,21 +32,21 @@
 				<?php endif; ?>
 					<div class="col-md-<?php echo $widget; ?> mb-sm">
 						<div class="form-group">
-							<label class="control-label"><?=translate('class')?> <span class="required">*</span></label>
+							<label class="control-label"><?=translate('class')?></label>
 							<?php
 								$arrayClass = $this->app_lib->getClass($branch_id);
-								echo form_dropdown("class_id", $arrayClass, set_value('class_id'), "class='form-control' id='class_id' onchange='getSectionByClass(this.value,1)'
-								required data-plugin-selectTwo data-width='100%' data-minimum-results-for-search='Infinity' ");
+								echo form_dropdown('class_id', $arrayClass, set_value('class_id'), "class='form-control' id='class_id' onchange='getSectionByClass(this.value,1)'
+								data-plugin-selectTwo data-width='100%' data-minimum-results-for-search='Infinity'");
 							?>
 						</div>
 					</div>
 					<div class="col-md-<?php echo $widget; ?> mb-sm">
 						<div class="form-group">
-							<label class="control-label"><?=translate('section')?> <span class="required">*</span></label>
+							<label class="control-label"><?=translate('section')?></label>
 							<?php
 								$arraySection = $this->app_lib->getSections(set_value('class_id'), true);
-								echo form_dropdown("section_id", $arraySection, set_value('section_id'), "class='form-control' id='section_id' required
-								data-plugin-selectTwo data-width='100%' data-minimum-results-for-search='Infinity' ");
+								echo form_dropdown('section_id', $arraySection, set_value('section_id'), "class='form-control' id='section_id'
+								data-plugin-selectTwo data-width='100%' data-minimum-results-for-search='Infinity'");
 							?>
 						</div>
 					</div>
@@ -77,7 +87,7 @@
 					</button>
 				</div>
 			<?php endif; ?>
-				<h4 class="panel-title"><i class="fas fa-user-graduate"></i> <?php echo translate('student_list');?></h4>
+				<h4 class="panel-title"><i class="fas fa-user-graduate"></i> <?php echo translate('student_list');?> <span class="badge badge-primary" style="font-size:12px;vertical-align:middle;"><?php echo count($students); ?> <?=translate('student')?>(s)</span></h4>
 			</header>
 			<div class="panel-body mb-md">
 				<table class="table table-bordered table-condensed table-hover table-export">
@@ -88,6 +98,7 @@
 									<label class="i-checks"><input type="checkbox" id="selectAllchkbox"><i></i></label>
 								</div>
 							</th>
+							<th><?=translate('sl')?></th>
 							<th class="no-sort"><?=translate('photo')?></th>
 							<th><?=translate('name')?></th>
 							<th><?=translate('class')?></th>
@@ -109,6 +120,7 @@
 					</thead>
 					<tbody>
 						<?php
+						$count = 1;
 						foreach($students as $row):
 							$fee_progress = $this->student_model->getFeeProgress($row['student_id']);
 						?>
@@ -120,6 +132,7 @@
 									</label>
 								</div>
 							</td>
+							<td class="center"><?php echo $count++; ?></td>
 							<td class="center"><img src="<?php echo get_image_url('student', $row['photo']); ?>" height="50"></td>
 							<td class="<?=($row['active'] == 0 ? 'text-danger' : '')?>"><?php echo $row['fullname'];?></td>
 							<td><?php echo $row['class_name'];?></td>

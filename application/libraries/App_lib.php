@@ -319,6 +319,25 @@ class App_lib
         return $array;
     }
 
+    // Returns all parents across all branches, labeled "Name (Branch)" to disambiguate.
+    public function getAllParentsSelect()
+    {
+        $this->CI->db->select('p.id, p.name, b.name as branch_name');
+        $this->CI->db->from('parent as p');
+        $this->CI->db->join('branch as b', 'b.id = p.branch_id', 'left');
+        $this->CI->db->order_by('p.name ASC');
+        $result = $this->CI->db->get()->result();
+        $array = array('' => translate('select'));
+        foreach ($result as $row) {
+            $label = $row->name;
+            if (!empty($row->branch_name)) {
+                $label .= ' (' . $row->branch_name . ')';
+            }
+            $array[$row->id] = $label;
+        }
+        return $array;
+    }
+
     public function getSelectByBranch($table, $branch_id = '', $all = false, $where = '')
     {
         if (empty($branch_id)) {

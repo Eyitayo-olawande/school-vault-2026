@@ -322,6 +322,7 @@ class Student_model extends MY_Model
         $this->db->join('section as se', 'e.section_id=se.id', 'left');
         $this->db->join('parent as sp', 'sp.id = s.parent_id', 'left');
         $this->db->where('e.session_id', get_session_id());
+        $this->db->where('(e.is_alumni IS NULL OR e.is_alumni = 0)', null, false);
         if (!is_superadmin_loggedin()) {
             $this->db->where('e.branch_id', get_loggedin_branch_id());
         }
