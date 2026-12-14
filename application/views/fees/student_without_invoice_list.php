@@ -53,11 +53,11 @@ $selTerm    = isset($term) ? $term : '';
 
                     <div class="col-md-<?=$widget?> mb-sm">
                         <div class="form-group">
-                            <label class="control-label"><?=translate('class')?> <span class="required">*</span></label>
+                            <label class="control-label"><?=translate('class')?></label>
                             <?php
-                                $arrayClass = $this->app_lib->getClass($branch_id);
+                                $arrayClass = ['' => 'All Classes'] + $this->app_lib->getClass($branch_id);
                                 echo form_dropdown('class_id', $arrayClass, set_value('class_id'),
-                                    "class='form-control' id='class_id' onchange='getSectionByClass(this.value,1)' required
+                                    "class='form-control' id='class_id' onchange='getSectionByClass(this.value,1)'
                                      data-plugin-selectTwo data-width='100%' data-minimum-results-for-search='Infinity'");
                             ?>
                         </div>

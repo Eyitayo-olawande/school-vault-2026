@@ -729,7 +729,7 @@ class Fees extends Admin_Controller
                 $this->form_validation->set_rules('branch_id', translate('branch'), 'trim|required');
             }
             $this->form_validation->set_rules('session_id', 'Academic Session', 'trim|required');
-            $this->form_validation->set_rules('class_id',   translate('class'),   'trim|required');
+            $this->form_validation->set_rules('class_id',   translate('class'),   'trim');
             if ($this->form_validation->run() == true) {
                 $sessionID = (int)$this->input->post('session_id');
                 $classID   = $this->input->post('class_id');

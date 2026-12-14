@@ -514,6 +514,11 @@ class Fees_model extends MY_Model
             $sectionClause = 'AND e.section_id = ' . (int)$sectionId;
         }
 
+        $classClause = '';
+        if (!empty($classId)) {
+            $classClause = 'AND e.class_id = ' . (int)$classId;
+        }
+
         $sql = "
             SELECT e.id AS enroll_id, e.student_id,
                    s.first_name, s.last_name, s.register_no,
@@ -526,8 +531,8 @@ class Fees_model extends MY_Model
             LEFT JOIN class    c   ON c.id   = e.class_id
             LEFT JOIN section  sec ON sec.id = e.section_id
             WHERE e.session_id = {$this->db->escape($sessionId)}
-              AND e.class_id   = {$this->db->escape($classId)}
               AND e.branch_id  = {$this->db->escape($branchId)}
+              {$classClause}
               AND (e.is_alumni = 0 OR e.is_alumni IS NULL)
               {$sectionClause}
               AND NOT EXISTS (
