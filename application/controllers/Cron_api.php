@@ -278,7 +278,7 @@ class Cron_api extends MY_Controller
             SELECT
                 s.id        AS student_id,
                 CONCAT(s.first_name,' ',s.last_name) AS child_name,
-                COALESCE(p.father_name, p.guardian_name, 'Parent') AS guardian_name,
+                COALESCE(p.father_name, p.name, 'Parent') AS guardian_name,
                 p.mobileno  AS parent_mobile,
                 dva.account_number,
                 dva.dedicated_account_bank AS bank_name,

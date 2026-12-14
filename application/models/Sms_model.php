@@ -334,10 +334,10 @@ class Sms_model extends CI_Model
         $parentMobile = '';
         $parentName   = 'Parent';
         if (!empty($enroll['parent_id'])) {
-            $parent = $this->db->select('mobileno, father_name, guardian_name')
+            $parent = $this->db->select('mobileno, father_name, name')
                 ->where('id', $enroll['parent_id'])->get('parent')->row_array();
             $parentMobile = $parent['mobileno'] ?? '';
-            $parentName   = !empty($parent['father_name']) ? $parent['father_name'] : ($parent['guardian_name'] ?? 'Parent');
+            $parentName   = !empty($parent['father_name']) ? $parent['father_name'] : ($parent['name'] ?? 'Parent');
         }
 
         // Get DVA details
