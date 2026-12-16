@@ -70,7 +70,7 @@
                                         <th>Outstanding</th>
                                         <th>Certificate Status</th>
                                         <?php if (get_permission('manage_alumni', 'is_add')): ?>
-                                        <th width="160">Action</th>
+                                        <th width="200">Action</th>
                                         <?php endif; ?>
                                     </tr>
                                 </thead>
@@ -134,6 +134,13 @@
                                                     <i class="fas fa-lock"></i> Fees pending
                                                 </span>
                                             <?php endif; ?>
+                                            <button class="btn btn-xs btn-info btn-toggle-active mt-xs"
+                                                data-enroll-id="<?= $row['enroll_id'] ?>"
+                                                data-name="<?= html_escape($row['first_name'] . ' ' . $row['last_name']) ?>"
+                                                data-is-alumni="1"
+                                                title="Temporarily activate so parent can access the portal">
+                                                <i class="fas fa-user-check"></i> Activate
+                                            </button>
                                         </td>
                                         <?php endif; ?>
                                     </tr>
@@ -188,6 +195,15 @@
                                         <td>
                                             <a href="<?= base_url('student/profile/' . $row['student_id']) ?>"
                                                class="btn btn-xs btn-default"><i class="fas fa-eye"></i></a>
+                                            <?php if (get_permission('manage_alumni', 'is_add')): ?>
+                                            <button class="btn btn-xs btn-info btn-toggle-active"
+                                                data-enroll-id="<?= $row['enroll_id'] ?>"
+                                                data-name="<?= html_escape($row['first_name'] . ' ' . $row['last_name']) ?>"
+                                                data-is-alumni="1"
+                                                title="Temporarily activate so parent can access the portal">
+                                                <i class="fas fa-user-check"></i> Activate
+                                            </button>
+                                            <?php endif; ?>
                                         </td>
                                     </tr>
                                     <?php endforeach; ?>
@@ -241,6 +257,33 @@ $(document).ready(function () {
         alumniAjax('alumni/mark_issued', id, name,
             'Confirm the certificate has been handed to ' + name + '?',
             btn, 'Certificate issued for ' + name + '.');
+    });
+
+    $(document).on('click', '.btn-toggle-active', function () {
+        var btn = $(this);
+        var enrollId  = btn.data('enroll-id');
+        var name      = btn.data('name');
+        var isAlumni  = parseInt(btn.data('is-alumni'));
+        var action    = isAlumni ? 'activate' : 'deactivate';
+        var msg       = isAlumni
+            ? 'Activate ' + name + '? They will be temporarily visible as an active student.'
+            : 'Deactivate ' + name + '? They will return to the alumni list.';
+
+        if (!confirm(msg)) return;
+        btn.prop('disabled', true).prepend('<i class="fas fa-spinner fa-spin"></i> ');
+        $.post(base_url + 'alumni/toggle_active', { enroll_id: enrollId }, function (resp) {
+            if (resp.status === 'success') {
+                var label = resp.is_alumni ? 'Returned to alumni' : 'Activated';
+                set_alert('success', label + ': ' + name);
+                setTimeout(function () { location.reload(); }, 1200);
+            } else {
+                set_alert('error', resp.error || 'Action failed.');
+                btn.prop('disabled', false).find('.fa-spinner').remove();
+            }
+        }, 'json').fail(function () {
+            set_alert('error', 'Server error — please try again.');
+            btn.prop('disabled', false).find('.fa-spinner').remove();
+        });
     });
 });
 </script>

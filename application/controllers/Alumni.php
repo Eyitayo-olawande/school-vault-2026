@@ -52,7 +52,7 @@ class Alumni extends Admin_Controller
 
         // Students who left before completing — separate list, no certificate gating
         $this->db->select(
-            'e.student_id, e.session_id, e.class_id, e.section_id,
+            'e.id AS enroll_id, e.student_id, e.session_id, e.class_id, e.section_id,
              s.first_name, s.last_name, s.register_no, s.photo, s.mobileno,
              c.name AS class_name, sec.name AS section_name,
              sy.school_year, p.father_name AS guardian_name'
@@ -190,6 +190,33 @@ class Alumni extends Admin_Controller
                  ->update('alumni_clearance', ['issued_by' => $staffID, 'issued_at' => date('Y-m-d H:i:s')]);
 
         echo json_encode(['status' => 'success']);
+    }
+
+    public function toggle_active()
+    {
+        if (!$this->input->is_ajax_request()) { show_404(); }
+        if (!get_permission('manage_alumni', 'is_add')) { ajax_access_denied(); }
+
+        $enrollID = (int)$this->input->post('enroll_id');
+        if (!$enrollID) {
+            echo json_encode(['status' => 'fail', 'error' => 'Missing enroll_id']);
+            return;
+        }
+
+        $q = $this->db->where('id', $enrollID);
+        if (!is_superadmin_loggedin()) {
+            $q = $this->db->where('branch_id', get_loggedin_branch_id());
+        }
+        $enroll = $this->db->get('enroll')->row_array();
+
+        if (empty($enroll)) {
+            echo json_encode(['status' => 'fail', 'error' => 'Record not found']);
+            return;
+        }
+
+        $newStatus = $enroll['is_alumni'] ? 0 : 1;
+        $this->db->where('id', $enrollID)->update('enroll', ['is_alumni' => $newStatus]);
+        echo json_encode(['status' => 'success', 'is_alumni' => $newStatus]);
     }
 
     public function event()
